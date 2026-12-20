@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from 'next';
-import Link from 'next/link';
 import { Suspense } from 'react';
-import { Geist } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import { UndoToast } from '@/components/UndoToast';
+import { TopBarView } from '@/components/views/TopBarView';
 import { getUser } from '@/lib/auth';
 import './globals.css';
 
-const geist = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
+const inter = Inter({ variable: '--font-inter', subsets: ['latin'] });
 
 export const metadata: Metadata = {
   title: 'Chapter Tracker',
@@ -16,28 +16,19 @@ export const metadata: Metadata = {
   referrer: 'no-referrer',
   appleWebApp: { capable: true, title: 'Chapters', statusBarStyle: 'black-translucent' },
 };
-export const viewport: Viewport = { themeColor: '#101114', width: 'device-width', initialScale: 1 };
+export const viewport: Viewport = { themeColor: '#000000', width: 'device-width', initialScale: 1 };
 
 // Everything here reads the session cookie, so it renders per request inside Suspense.
 async function TopBar() {
   const auth = await getUser();
   if (!auth) return null;
   const isAdmin = !!(await auth.supabase.from('admins').select('user_id').maybeSingle()).data;
-  return (
-    <header className="topbar">
-      <Link href="/" className="brand">Chapters</Link>
-      <nav>
-        <Link href="/search">Add series</Link>
-        <Link href="/settings">Settings</Link>
-        {isAdmin && <Link href="/admin">Admin</Link>}
-      </nav>
-    </header>
-  );
+  return <TopBarView isAdmin={isAdmin} />;
 }
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={geist.variable}>
+    <html lang="en" className={inter.variable}>
       <body>
         <Suspense fallback={null}><TopBar /></Suspense>
         <main className="page">

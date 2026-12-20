@@ -2,9 +2,9 @@
 import { useRouter } from 'next/navigation';
 import { postRead } from './actions';
 
-export function SetPosition({ seriesId, position, children }: { seriesId: string; position: number | null; children: React.ReactNode }) {
+export function SetPosition({ seriesId, position, children, className }: { seriesId: string; position: number | null; children: React.ReactNode; className?: string }) {
   const router = useRouter();
-  return <button onClick={() => postRead(seriesId, { action: 'set', position }).then(() => router.refresh())}>{children}</button>;
+  return <button className={className} onClick={() => postRead(seriesId, { action: 'set', position }).then(() => router.refresh())}>{children}</button>;
 }
 
 export function Unfollow({ seriesId }: { seriesId: string }) {
@@ -15,5 +15,5 @@ export function Unfollow({ seriesId }: { seriesId: string }) {
     router.push('/');
     router.refresh();
   }
-  return <button onClick={go}>Unfollow</button>;
+  return <button className="text danger" onClick={go}>Unfollow</button>;
 }

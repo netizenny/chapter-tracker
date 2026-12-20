@@ -2,7 +2,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { getUser } from '@/lib/auth';
 import type { UserSettings } from '@/lib/types';
-import { TimezoneDefault } from './TimezoneDefault';
+import { SettingsView } from '@/components/views/SettingsView';
 
 async function save(form: FormData) {
   'use server';
@@ -25,27 +25,5 @@ export default async function Settings() {
   if (!auth) redirect('/login');
   const { data } = await auth.supabase.from('user_settings').select('*').eq('user_id', auth.user.id).maybeSingle<UserSettings>();
   const s = data ?? { email_enabled: false, digest_hour: 21, timezone: '', last_digest_at: null };
-  const zones = Intl.supportedValuesOf('timeZone');
-  return (
-    <>
-      <h1>Settings</h1>
-      <form action={save} className="form">
-        <label className="row" style={{ display: 'flex' }}>
-          <input type="checkbox" name="email_enabled" defaultChecked={s.email_enabled} /> Daily email when new chapters are out
-        </label>
-        <p className="muted" style={{ margin: 0 }}>Sent to {auth.user.email}. Skipped on days with nothing new.</p>
-        <label>
-          Send at
-          <select name="digest_hour" defaultValue={s.digest_hour}>
-            {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
-          </select>
-        </label>
-        <label>
-          Time zone
-          <TimezoneDefault saved={s.timezone} zones={zones} />
-        </label>
-        <div><button className="primary">Save</button></div>
-      </form>
-    </>
-  );
+  return <SettingsView s={s} email={auth.user.email ?? ''} zones={Intl.supportedValuesOf('timeZone')} action={save} />;
 }

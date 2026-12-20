@@ -2,6 +2,7 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { checkCode, checkCredentials, MIN_PASSWORD } from '@/lib/auth-form';
+import { Brand } from '@/components/Brand';
 import { createClient } from '@/lib/supabase/client';
 
 // Sign up with email + password, confirm once with a 6-digit emailed code, then sign in with email + password.
@@ -99,10 +100,12 @@ export default function Login() {
 
   return (
     <section className="login">
-      <h1>Chapter Tracker</h1>
-      <p className="muted">New chapters from all your manhwa and novel sites, in one list.</p>
-      <form className="form" onSubmit={submit} style={{ textAlign: 'left', minWidth: 'min(320px, 90vw)' }}>
-        <h2 style={{ margin: 0, color: 'var(--text)' }}>{title}</h2>
+      <div>
+        <Brand href="/login" />
+        <p className="muted" style={{ margin: '10px 0 0' }}>New chapters from your manhwa and novel sites, in one list.</p>
+      </div>
+      <form className="panel form" onSubmit={submit}>
+        <h1>{title}</h1>
         <label>
           Email
           <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required disabled={needsCode} />
@@ -117,18 +120,20 @@ export default function Login() {
           <label>
             {step === 'reset' ? 'New password' : 'Password'}
             <input type="password" autoComplete={step === 'signin' ? 'current-password' : 'new-password'} value={password}
-              onChange={(e) => setPassword(e.target.value)} required minLength={step === 'signin' ? undefined : MIN_PASSWORD} />
+              onChange={(e) => setPassword(e.target.value)} required minLength={step === 'signin' ? undefined : MIN_PASSWORD}
+              aria-describedby={step === 'signin' ? undefined : 'pw-rule'} />
+            {step !== 'signin' && <span id="pw-rule" className="faint" style={{ fontWeight: 400, fontSize: 12 }}>At least {MIN_PASSWORD} characters.</span>}
           </label>
         )}
         {msg && <p className={msg.error ? 'error' : 'muted'} role="status" style={{ margin: 0 }}>{msg.text}</p>}
         <button className="primary" disabled={busy}>
           {busy ? 'Please wait…' : { signin: 'Sign in', signup: 'Create account', confirm: 'Confirm', forgot: 'Send code', reset: 'Save password' }[step]}
         </button>
-        <div className="row muted" style={{ fontSize: '0.9rem', justifyContent: 'space-between' }}>
+        <div className="links">
           {step === 'signin' && <><a href="#" onClick={(e) => { e.preventDefault(); go('signup'); }}>Create an account</a>
             <a href="#" onClick={(e) => { e.preventDefault(); go('forgot'); }}>Forgot password?</a></>}
           {step === 'signup' && <a href="#" onClick={(e) => { e.preventDefault(); go('signin'); }}>I already have an account</a>}
-          {step === 'confirm' && <><button type="button" onClick={resend} disabled={busy}>Send a new code</button>
+          {step === 'confirm' && <><button type="button" className="text" onClick={resend} disabled={busy}>Send a new code</button>
             <a href="#" onClick={(e) => { e.preventDefault(); go('signin'); }}>Back</a></>}
           {(step === 'forgot' || step === 'reset') && <a href="#" onClick={(e) => { e.preventDefault(); go('signin'); }}>Back to sign in</a>}
         </div>

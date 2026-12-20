@@ -3,28 +3,71 @@ import { chapterUrl } from '@/lib/adapters';
 import { seriesStatus, type DashboardRow } from '@/lib/dashboard';
 import { ChapterLink } from './ChapterLink';
 
-const STATUS_TEXT = { down: 'source down', pc: 'checked by PC', ok: '' } as const;
+const SITE = { asura: 'Asura Scans', reaper: 'Reaper Scans', chikari: 'Chikari' } as Record<string, string>;
+export const siteName = (id: string) => SITE[id] ?? id;
+const RUN_MAX = 24;
 
-export function SeriesCard({ row, now }: { row: DashboardRow; now: Date }) {
+export function ago(iso: string | null, now: Date) {
+  if (!iso) return null;
+  const h = Math.max(0, Math.round((now.getTime() - Date.parse(iso)) / 3600_000));
+  if (h < 1) return 'just now';
+  if (h < 24) return `${h} h ago`;
+  const d = Math.round(h / 24);
+  return d === 1 ? 'yesterday' : `${d} days ago`;
+}
+
+export function StatusPills({ row, now }: { row: DashboardRow; now: Date }) {
   const status = seriesStatus(row, now);
   return (
-    <div className="card">
-      {row.cover_url ? <img src={row.cover_url} alt="" loading="lazy" /> : <div className="cover" />}
-      <div>
+    <>
+      {status === 'down' && <span className="pill down" title="No successful check in 24 hours">Source down</span>}
+      {status === 'pc' && <span className="pill" title="The site blocks the cloud checker; your PC checks it">Checked by PC</span>}
+      {row.flagged && <span className="pill flag" title="A chapter disappeared from the source">Chapter removed</span>}
+    </>
+  );
+}
+
+// One unread series: cover, title, the unread run, the count, and Continue (opens the next chapter, marks it read).
+export function SeriesCard({ row, now }: { row: DashboardRow; now: Date }) {
+  const ticks = Math.min(row.unread, RUN_MAX);
+  return (
+    <div className="item">
+      {row.cover_url ? <img className="cover" src={row.cover_url} alt="" loading="lazy" /> : <div className="cover" />}
+      <div className="body">
         <Link href={`/series/${row.series_id}`} className="title">{row.title}</Link>
         <div className="meta">
-          {row.site_id} · {row.type}
-          {status !== 'ok' && <span className={`pill ${status}`}>{STATUS_TEXT[status]}</span>}
-          {row.flagged && <span className="pill flag" title="A chapter disappeared from the source">changed</span>}
+          <span>{siteName(row.site_id)} · {row.type}{row.last_new_chapter_at && ` · new ${ago(row.last_new_chapter_at, now)}`}</span>
+          <StatusPills row={row} now={now} />
         </div>
       </div>
-      <div style={{ display: 'grid', gap: '0.4rem', justifyItems: 'end' }}>
-        {row.unread > 0 && <span className="badge" aria-label={`${row.unread} unread`}>{row.unread}</span>}
-        {row.next_position !== null && row.next_path && (
-          <ChapterLink seriesId={row.series_id} position={row.next_position} href={chapterUrl(row.base_url, row.next_path)} label={row.next_label ?? ''} className="btn primary">
-            Continue
-          </ChapterLink>
-        )}
+      <div className="run" aria-hidden="true">
+        {Array.from({ length: ticks }, (_, i) => <i key={i} />)}
+        {row.unread > RUN_MAX && <span>+{row.unread - RUN_MAX}</span>}
+      </div>
+      <div className="figure">{row.unread}<small>unread</small></div>
+      {row.next_position !== null && row.next_path ? (
+        <ChapterLink seriesId={row.series_id} position={row.next_position} href={chapterUrl(row.base_url, row.next_path)} label={row.next_label ?? ''} className="btn action">
+          Read {shortLabel(row.next_label)}
+        </ChapterLink>
+      ) : <span />}
+    </div>
+  );
+}
+
+// "Chapter 15" -> "ch. 15"; other labels pass through.
+export const shortLabel = (label: string | null) => (label ?? 'next').replace(/^chapter\s*/i, 'ch. ');
+
+// A caught-up series: compact, no figure.
+export function ShelfItem({ row, now }: { row: DashboardRow; now: Date }) {
+  return (
+    <div className="item">
+      {row.cover_url ? <img className="cover" src={row.cover_url} alt="" loading="lazy" /> : <div className="cover" />}
+      <div className="body">
+        <Link href={`/series/${row.series_id}`} className="title">{row.title}</Link>
+        <div className="meta">
+          <span>{row.last_new_chapter_at ? `Last chapter ${ago(row.last_new_chapter_at, now)}` : siteName(row.site_id)}</span>
+          <StatusPills row={row} now={now} />
+        </div>
       </div>
     </div>
   );

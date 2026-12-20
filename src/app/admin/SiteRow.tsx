@@ -14,10 +14,10 @@ export function SiteRow({ site }: { site: Site }) {
   }
   return (
     <tr>
-      <td>{site.name}<div className="muted">{site.id}</div></td>
+      <td>{site.name}<span className="sub">{site.id}</span></td>
       <td><input aria-label={`${site.name} base URL`} value={url} onChange={(e) => setUrl(e.target.value)} style={{ width: '100%' }} /></td>
-      <td><input type="checkbox" aria-label={`${site.name} enabled`} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /></td>
-      <td><button onClick={save}>Save</button> <span className="muted">{msg}</span></td>
+      <td><input type="checkbox" className="switch" aria-label={`${site.name} enabled`} checked={enabled} onChange={(e) => setEnabled(e.target.checked)} /></td>
+      <td><span className="row" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}><span className="status-text" role="status">{msg}</span><button onClick={save}>Save</button></span></td>
     </tr>
   );
 }

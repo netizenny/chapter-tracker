@@ -22,7 +22,7 @@ export function UndoToast() {
   return (
     <div className="toast" role="status">
       <span>Marked read up to {u.label}</span>
-      <button onClick={undo}>Undo</button>
+      <button className="primary" onClick={undo}>Undo</button>
     </div>
   );
 }
