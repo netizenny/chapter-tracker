@@ -25,10 +25,10 @@ async function makeSeries(n: number): Promise<string[]> {
   return res.rows.map((r) => r.id);
 }
 
-test('seeds the three launch sites, chikari disabled', async () => {
+test('seeds the three launch sites, only asura enabled', async () => {
   const { rows } = await db.query<{ id: string; enabled: boolean }>('select id, enabled from sites order by id');
   expect(rows).toEqual([
-    { id: 'asura', enabled: true }, { id: 'chikari', enabled: false }, { id: 'reaper', enabled: true },
+    { id: 'asura', enabled: true }, { id: 'chikari', enabled: false }, { id: 'reaper', enabled: false },
   ]);
 });
 

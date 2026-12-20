@@ -95,8 +95,8 @@ create policy settings_own on user_settings for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy admins_self on admins for select to authenticated using (user_id = auth.uid());
 
--- shortcut: chikari.moe domain/type unconfirmed; 0002 migration sets the real URL and enables it.
+-- shortcut: reaperscans.com unreachable (Dec 2026) and chikari.moe type unconfirmed; both stay disabled until their adapters exist.
 insert into sites (id, name, base_url, enabled) values
-  ('asura', 'Asura Scans', 'https://asuracomic.net', true),
-  ('reaper', 'Reaper Scans', 'https://reaperscans.com', true),
+  ('asura', 'Asura Scans', 'https://asurascans.com', true),
+  ('reaper', 'Reaper Scans', 'https://reaperscans.com', false),
   ('chikari', 'chikari.moe', 'https://chikari.moe', false);
