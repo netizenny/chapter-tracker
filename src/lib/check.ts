@@ -1,0 +1,59 @@
+import type { Adapter, FetchedChapter } from './adapters';
+import { BlockedError, type PoliteFetch } from './adapters/http';
+import type { Chapter } from './types';
+
+export type CheckResult =
+  | { kind: 'ok'; title: string; coverUrl: string | null; chapters: FetchedChapter[] }
+  | { kind: 'blocked' }
+  | { kind: 'error'; message: string };
+
+export async function runCheck(adapter: Adapter, baseUrl: string, slug: string, http: PoliteFetch): Promise<CheckResult> {
+  try {
+    const s = await adapter.fetchSeries(baseUrl, slug, http);
+    return { kind: 'ok', title: s.title, coverUrl: s.coverUrl, chapters: s.chapters };
+  } catch (err) {
+    if (err instanceof BlockedError) return { kind: 'blocked' };
+    return { kind: 'error', message: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+export type ChapterUpsert = {
+  source_chapter_id: string;
+  label: string;
+  path: string;
+  position: number;
+  published_at: string | null;
+  is_backfill: boolean;
+  removed: boolean;
+};
+
+type Existing = Pick<Chapter, 'source_chapter_id' | 'position' | 'removed' | 'is_backfill'>;
+
+// Positions are stable: a known chapter keeps its position forever and new ones go after the
+// highest position ever used, so a reader's last-read position never points at a different chapter.
+// Every upsert row is complete because supabase upsert nulls missing columns.
+export function planChapterWrites(existing: Existing[], fetched: FetchedChapter[]) {
+  const firstFetch = existing.length === 0;
+  const known = new Map(existing.map((e) => [e.source_chapter_id, e]));
+  const seen = new Set<string>();
+  let next = existing.reduce((m, e) => Math.max(m, e.position), -1) + 1;
+  let newCount = 0;
+
+  const upserts: ChapterUpsert[] = fetched.map((c) => {
+    seen.add(c.sourceChapterId);
+    const old = known.get(c.sourceChapterId);
+    if (!old && !firstFetch) newCount++;
+    return {
+      source_chapter_id: c.sourceChapterId,
+      label: c.label,
+      path: c.path,
+      position: old ? old.position : next++,
+      published_at: c.publishedAt,
+      is_backfill: old ? old.is_backfill : firstFetch,
+      removed: false,
+    };
+  });
+
+  const gone = existing.filter((e) => !seen.has(e.source_chapter_id) && !e.removed);
+  return { upserts, removedIds: gone.map((e) => e.source_chapter_id), newCount, removedLastKnown: gone.length > 0 };
+}
