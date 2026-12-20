@@ -1,14 +1,133 @@
 'use client';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { checkCode, checkCredentials, MIN_PASSWORD } from '@/lib/auth-form';
 import { createClient } from '@/lib/supabase/client';
 
+// Sign up with email + password, confirm once with a 6-digit emailed code, then sign in with email + password.
+// Forgot password: emailed code, then a new password.
+type Step = 'signin' | 'signup' | 'confirm' | 'forgot' | 'reset';
+
 export default function Login() {
-  const signIn = () =>
-    createClient().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${location.origin}/auth/callback` } });
+  const router = useRouter();
+  const [step, setStep] = useState<Step>('signin');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const auth = () => createClient().auth;
+  const go = (s: Step, text?: string) => { setStep(s); setCode(''); setMsg(text ? { text } : null); };
+
+  async function run(fn: () => Promise<string | null | void>) {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const err = await fn();
+      if (err) setMsg({ text: err, error: true });
+    } catch (e) {
+      setMsg({ text: e instanceof Error ? e.message : 'Something went wrong.', error: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const done = () => { router.replace('/'); router.refresh(); };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const em = email.trim().toLowerCase();
+    run(async () => {
+      if (step === 'signin') {
+        const bad = checkCredentials(em, password);
+        if (bad) return bad;
+        const { error } = await auth().signInWithPassword({ email: em, password });
+        if (error?.code === 'email_not_confirmed') {
+          await auth().resend({ type: 'signup', email: em });
+          return go('confirm', `Your email isn't confirmed yet. We sent a new code to ${em}.`);
+        }
+        if (error) return 'Wrong email or password.';
+        return done();
+      }
+      if (step === 'signup') {
+        const bad = checkCredentials(em, password);
+        if (bad) return bad;
+        const { error } = await auth().signUp({ email: em, password });
+        if (error) return error.message;
+        return go('confirm', `We sent a 6-digit code to ${em}. It can take a minute.`);
+      }
+      if (step === 'confirm') {
+        const token = checkCode(code);
+        if (!token) return 'Enter the 6-digit code from the email.';
+        const { error } = await auth().verifyOtp({ email: em, token, type: 'signup' });
+        if (error) return 'That code is wrong or expired. Send a new one.';
+        return done();
+      }
+      if (step === 'forgot') {
+        if (checkCredentials(em, 'x'.repeat(MIN_PASSWORD))) return 'Enter a valid email address.';
+        const { error } = await auth().resetPasswordForEmail(em);
+        if (error) return error.message;
+        return go('reset', `If ${em} has an account, a 6-digit code is on its way.`);
+      }
+      // reset: verify the recovery code (signs in), then set the new password
+      const token = checkCode(code);
+      if (!token) return 'Enter the 6-digit code from the email.';
+      const bad = checkCredentials(em, password);
+      if (bad) return bad;
+      const v = await auth().verifyOtp({ email: em, token, type: 'recovery' });
+      if (v.error) return 'That code is wrong or expired. Start again.';
+      const { error } = await auth().updateUser({ password });
+      if (error) return error.message;
+      return done();
+    });
+  };
+
+  const resend = () => run(async () => {
+    const { error } = await auth().resend({ type: 'signup', email: email.trim().toLowerCase() });
+    if (error) return error.message;
+    setMsg({ text: 'New code sent.' });
+  });
+
+  const title = { signin: 'Sign in', signup: 'Create account', confirm: 'Confirm your email', forgot: 'Reset password', reset: 'Choose a new password' }[step];
+  const needsPassword = step === 'signin' || step === 'signup' || step === 'reset';
+  const needsCode = step === 'confirm' || step === 'reset';
+
   return (
     <section className="login">
       <h1>Chapter Tracker</h1>
       <p className="muted">New chapters from all your manhwa and novel sites, in one list.</p>
-      <div><button className="primary" onClick={signIn}>Sign in with Google</button></div>
+      <form className="form" onSubmit={submit} style={{ textAlign: 'left', minWidth: 'min(320px, 90vw)' }}>
+        <h2 style={{ margin: 0, color: 'var(--text)' }}>{title}</h2>
+        <label>
+          Email
+          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required disabled={needsCode} />
+        </label>
+        {needsCode && (
+          <label>
+            6-digit code
+            <input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required maxLength={7} />
+          </label>
+        )}
+        {needsPassword && (
+          <label>
+            {step === 'reset' ? 'New password' : 'Password'}
+            <input type="password" autoComplete={step === 'signin' ? 'current-password' : 'new-password'} value={password}
+              onChange={(e) => setPassword(e.target.value)} required minLength={step === 'signin' ? undefined : MIN_PASSWORD} />
+          </label>
+        )}
+        {msg && <p className={msg.error ? 'error' : 'muted'} role="status" style={{ margin: 0 }}>{msg.text}</p>}
+        <button className="primary" disabled={busy}>
+          {busy ? 'Please wait…' : { signin: 'Sign in', signup: 'Create account', confirm: 'Confirm', forgot: 'Send code', reset: 'Save password' }[step]}
+        </button>
+        <div className="row muted" style={{ fontSize: '0.9rem', justifyContent: 'space-between' }}>
+          {step === 'signin' && <><a href="#" onClick={(e) => { e.preventDefault(); go('signup'); }}>Create an account</a>
+            <a href="#" onClick={(e) => { e.preventDefault(); go('forgot'); }}>Forgot password?</a></>}
+          {step === 'signup' && <a href="#" onClick={(e) => { e.preventDefault(); go('signin'); }}>I already have an account</a>}
+          {step === 'confirm' && <><button type="button" onClick={resend} disabled={busy}>Send a new code</button>
+            <a href="#" onClick={(e) => { e.preventDefault(); go('signin'); }}>Back</a></>}
+          {(step === 'forgot' || step === 'reset') && <a href="#" onClick={(e) => { e.preventDefault(); go('signin'); }}>Back to sign in</a>}
+        </div>
+      </form>
     </section>
   );
 }
