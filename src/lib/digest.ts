@@ -14,11 +14,12 @@ function localParts(d: Date, timeZone: string) {
   return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) };
 }
 
-/** True during the user's chosen local hour, at most once per local calendar day. */
+/** True from the user's chosen local hour until midnight, at most once per local calendar day
+ * (GitHub cron runs are often late or skipped, so an exact-hour match would drop days). */
 export function isDigestDue(s: DueFields, now: Date): boolean {
   if (!s.email_enabled) return false;
   const here = localParts(now, s.timezone);
-  if (here.hour !== s.digest_hour) return false;
+  if (here.hour < s.digest_hour) return false;
   return !s.last_digest_at || localParts(new Date(s.last_digest_at), s.timezone).date < here.date;
 }
 

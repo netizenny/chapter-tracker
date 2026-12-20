@@ -11,6 +11,10 @@ test('due at the local digest hour on the NZ DST-end day', () => {
   expect(isDigestDue(s(), new Date('2026-04-05T08:30:00Z'))).toBe(false);
 });
 
+test('a late run later the same evening still sends', () => {
+  expect(isDigestDue(s(), new Date('2026-04-05T11:40:00Z'))).toBe(true); // 23:40 NZST
+});
+
 test('only once per local day', () => {
   const now = new Date('2026-04-05T09:30:00Z');
   expect(isDigestDue(s({ last_digest_at: '2026-04-05T09:05:00Z' }), now)).toBe(false);

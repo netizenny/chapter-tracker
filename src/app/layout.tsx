@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { Geist } from 'next/font/google';
+import { UndoToast } from '@/components/UndoToast';
 import { getUser } from '@/lib/auth';
 import './globals.css';
 
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         <main className="page">
           <Suspense fallback={<p className="muted">Loading…</p>}>{children}</Suspense>
         </main>
+        <UndoToast />
       </body>
     </html>
   );

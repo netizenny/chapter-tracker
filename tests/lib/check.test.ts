@@ -77,3 +77,8 @@ test('existing backfill chapters stay backfill on later checks', () => {
   expect(p.upserts.find((u) => u.source_chapter_id === 'a')!.is_backfill).toBe(true);
   expect(p.upserts.find((u) => u.source_chapter_id === 'b')!.is_backfill).toBe(false);
 });
+
+test('chapter paths that are not site-relative are dropped', () => {
+  const bad = [{ ...f('x'), path: '//evil.test/x' }, { ...f('y'), path: 'https://evil.test/y' }, f('a')];
+  expect(planChapterWrites([], bad).upserts.map((u) => u.source_chapter_id)).toEqual(['a']);
+});

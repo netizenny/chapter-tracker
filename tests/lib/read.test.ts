@@ -29,3 +29,11 @@ test('parseReadAction validates input', () => {
   expect(parseReadAction({ action: 'undo' })).toBeNull();
   expect(parseReadAction({ seriesId: 's', action: 'delete' })).toBeNull();
 });
+
+test('undo only applies when the position is still the clicked one', () => {
+  const clicked = { last_read_position: 45, previous_read_position: 40 };
+  expect(applyReadAction(clicked, { action: 'undo', expect: 45 })).toEqual({ last_read_position: 40, previous_read_position: null });
+  const newer = { last_read_position: 46, previous_read_position: 45 };
+  expect(applyReadAction(newer, { action: 'undo', expect: 45 })).toEqual(newer);
+  expect(parseReadAction({ seriesId: 's', action: 'undo', expect: 45 })).toEqual({ seriesId: 's', action: 'undo', expect: 45 });
+});

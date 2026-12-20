@@ -12,7 +12,8 @@ export type PoliteFetch = (url: string) => Promise<string>;
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
 
 export function isChallengePage(status: number, body: string): boolean {
-  if (status === 403 || status === 429 || status === 503) return true;
+  // 429/503 are rate limits or outages: retry next run instead of parking the series on the PC.
+  if (status === 403) return true;
   return /cf-chl|challenge-platform|<title>Just a moment\.\.\.<\/title>/.test(body);
 }
 

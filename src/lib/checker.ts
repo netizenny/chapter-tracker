@@ -18,12 +18,12 @@ export interface CheckerDb {
 
 const BLOCK_LIMIT = 3;
 
-// Cloud retries blocked series once a week (first run on Sunday UTC) so a site that drops Cloudflare comes back.
-const isWeeklyRetry = (now: Date) => now.getUTCDay() === 0 && now.getUTCHours() < 2;
+// Cloud retries blocked series on the first run of each UTC day so a site that drops Cloudflare comes back.
+const isDailyRetry = (now: Date) => now.getUTCHours() < 2;
 
 export async function selectSeriesToCheck(db: CheckerDb, mode: Mode, now = new Date()): Promise<SeriesRow[]> {
   return (await db.allSeries()).filter(
-    (s) => s.site_enabled && s.follower_count > 0 && (mode === 'pc' ? s.blocked_in_cloud : !s.blocked_in_cloud || isWeeklyRetry(now)),
+    (s) => s.site_enabled && s.follower_count > 0 && (mode === 'pc' ? s.blocked_in_cloud : !s.blocked_in_cloud || isDailyRetry(now)),
   );
 }
 
@@ -43,6 +43,13 @@ export async function applyResult(db: CheckerDb, series: Series, result: CheckRe
     return;
   }
   const plan = planChapterWrites(existing, result.chapters);
+  // If most known chapters vanish and as many new ones appear in one run, the site re-keyed its
+  // chapters; writing that would mark the whole list unread and email it. Stop and surface it instead.
+  const live = existing.filter((c) => !c.removed).length;
+  if (live >= 10 && plan.removedIds.length > live / 2 && plan.newCount > live / 2) {
+    await db.updateSeries(series.id, { last_checked_at: at, last_error: 'chapter ids changed on the source; check the adapter' });
+    return;
+  }
   await db.upsertChapters(series.id, plan.upserts);
   if (plan.removedIds.length) await db.markRemoved(series.id, plan.removedIds);
   await db.updateSeries(series.id, {

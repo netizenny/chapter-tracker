@@ -39,7 +39,9 @@ export function planChapterWrites(existing: Existing[], fetched: FetchedChapter[
   let next = existing.reduce((m, e) => Math.max(m, e.position), -1) + 1;
   let newCount = 0;
 
-  const upserts: ChapterUpsert[] = fetched.map((c) => {
+  // Paths become hrefs in the app and in emails: only site-relative ones ("/x", never "//host/x").
+  const safe = fetched.filter((c) => c.path.startsWith('/') && !c.path.startsWith('//'));
+  const upserts: ChapterUpsert[] = safe.map((c) => {
     seen.add(c.sourceChapterId);
     const old = known.get(c.sourceChapterId);
     if (!old && !firstFetch) newCount++;

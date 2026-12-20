@@ -13,7 +13,11 @@ export async function POST(req: Request) {
   if (error) return Response.json({ error: error.message }, { status: 500 });
   if (!follow) return Response.json({ error: 'not following' }, { status: 404 });
   const next = applyReadAction(follow, a);
-  const upd = await auth.supabase.from('follows').update(next).eq('user_id', auth.user.id).eq('series_id', a.seriesId);
-  if (upd.error) return Response.json({ error: upd.error.message }, { status: 500 });
+  // Compare-and-set on the position we read, so two overlapping requests cannot both apply.
+  let upd = auth.supabase.from('follows').update(next).eq('user_id', auth.user.id).eq('series_id', a.seriesId);
+  upd = follow.last_read_position === null ? upd.is('last_read_position', null) : upd.eq('last_read_position', follow.last_read_position);
+  const { data: rows, error: updError } = await upd.select('series_id');
+  if (updError) return Response.json({ error: updError.message }, { status: 500 });
+  if (!rows?.length) return Response.json({ error: 'changed meanwhile, try again' }, { status: 409 });
   return Response.json(next);
 }

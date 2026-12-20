@@ -5,7 +5,7 @@ import { applyResult, runChecker, selectSeriesToCheck } from '@/lib/checker';
 import { fakeDb, seriesRow } from '../helpers/fake-db';
 
 const WED = new Date('2026-12-16T10:00:00Z');
-const SUN_FIRST_RUN = new Date('2026-12-20T00:00:00Z');
+const FIRST_RUN_OF_DAY = new Date('2026-12-16T00:30:00Z');
 const ok = (ids: string[]) => ({ kind: 'ok' as const, title: 'T', coverUrl: null, chapters: ids.map((id) => ({ sourceChapterId: id, label: id, path: `/${id}`, publishedAt: null })) });
 
 test('cloud selects followed, unblocked series on enabled sites', async () => {
@@ -20,9 +20,19 @@ test('pc selects only blocked series', async () => {
   expect((await selectSeriesToCheck(db, 'pc', WED)).map((s) => s.id)).toEqual([blocked.id]);
 });
 
-test('cloud retries blocked series on the first Sunday run', async () => {
+test('cloud retries blocked series on the first run of each day', async () => {
   const db = fakeDb([seriesRow(), seriesRow({ blocked_in_cloud: true })]);
-  expect(await selectSeriesToCheck(db, 'cloud', SUN_FIRST_RUN)).toHaveLength(2);
+  expect(await selectSeriesToCheck(db, 'cloud', FIRST_RUN_OF_DAY)).toHaveLength(2);
+});
+
+test('chapter ids changing wholesale is an error, not a removal of everything', async () => {
+  const s = seriesRow(); const db = fakeDb([s]);
+  const ids = Array.from({ length: 20 }, (_, i) => `old${i}`);
+  await applyResult(db, s, ok(ids), 'cloud', WED);
+  await applyResult(db, s, ok(ids.map((x) => x.replace('old', 'new'))), 'cloud', WED);
+  expect(db.series[0].last_error).toMatch(/ids changed/);
+  expect(db.chapters.filter((c) => c.removed)).toHaveLength(0);
+  expect(db.chapters).toHaveLength(20);
 });
 
 test('cloud blocked result sets blocked_in_cloud', async () => {

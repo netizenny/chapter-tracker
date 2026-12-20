@@ -9,7 +9,11 @@ test('challenge pages are detected even with HTTP 200', () => {
   expect(isChallengePage(200, '<title>Just a moment...</title>')).toBe(true);
   expect(isChallengePage(200, challenge)).toBe(true);
   expect(isChallengePage(403, 'x')).toBe(true);
-  expect(isChallengePage(429, 'x')).toBe(true);
+});
+
+test('rate limits and outages are errors, not blocks', () => {
+  expect(isChallengePage(429, 'x')).toBe(false);
+  expect(isChallengePage(503, 'x')).toBe(false);
 });
 
 test('normal pages and JSON are not challenges', () => {

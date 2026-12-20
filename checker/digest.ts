@@ -26,12 +26,14 @@ async function main() {
     if (!isDigestDue(s, now)) continue;
     try {
       const since = s.last_digest_at ?? new Date(now.getTime() - 24 * 3600_000).toISOString();
-      const { data: follows } = await sb.from('follows').select('created_at, series(*)').eq('user_id', s.user_id);
+      const { data: follows, error: fErr } = await sb.from('follows').select('created_at, series(*)').eq('user_id', s.user_id);
+      if (fErr) throw new Error(fErr.message);
       const fl = (follows ?? []).map((f) => ({ created_at: f.created_at as string, series: f.series as unknown as Series }));
       const ids = fl.map((f) => f.series.id);
-      const { data: chapters } = ids.length
-        ? await sb.from('chapters').select('*').in('series_id', ids).eq('is_backfill', false).eq('removed', false).gt('discovered_at', since).limit(1000)
-        : { data: [] };
+      const { data: chapters, error: cErr } = ids.length
+        ? await sb.from('chapters').select('*').in('series_id', ids).eq('is_backfill', false).eq('removed', false).gt('discovered_at', since).order('discovered_at').limit(1000)
+        : { data: [], error: null };
+      if (cErr) throw new Error(cErr.message);
       const items = digestItems(fl, (chapters ?? []) as Chapter[], since);
       if (items.length) {
         const { data: u } = await sb.auth.admin.getUserById(s.user_id);
@@ -46,8 +48,9 @@ async function main() {
         if (res.error) throw new Error(res.error.message);
         sent++;
       } else empty++;
-      // Mark the day done either way so an empty day is not re-checked every hour.
-      await sb.from('user_settings').update({ last_digest_at: now.toISOString() }).eq('user_id', s.user_id);
+      // Mark the day done either way so an empty day is not re-checked every hour. Errors above skip this.
+      const upd = await sb.from('user_settings').update({ last_digest_at: now.toISOString() }).eq('user_id', s.user_id);
+      if (upd.error) throw new Error(upd.error.message);
     } catch (err) {
       failed++;
       console.error(`digest failed for ${s.user_id}:`, err instanceof Error ? err.message : err);
