@@ -1,0 +1,63 @@
+// Hourly digest job (GitHub Actions). Sends each due user one email listing new chapters; skips users with nothing new.
+import { createClient } from '@supabase/supabase-js';
+import { Resend } from 'resend';
+import { digestItems, isDigestDue, renderDigest } from '../src/lib/digest';
+import type { Chapter, Series, UserSettings } from '../src/lib/types';
+
+const env = (k: string) => {
+  const v = process.env[k];
+  if (!v) throw new Error(`${k} must be set`);
+  return v;
+};
+
+async function main() {
+  const sb = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+  const resend = new Resend(env('RESEND_API_KEY'));
+  const from = env('RESEND_FROM'), app = env('APP_URL');
+  const now = new Date();
+
+  const { data: settings, error } = await sb.from('user_settings').select('*').eq('email_enabled', true);
+  if (error) throw new Error(error.message);
+  const { data: sites } = await sb.from('sites').select('id, base_url');
+  const baseUrls = Object.fromEntries((sites ?? []).map((s) => [s.id, s.base_url]));
+  let sent = 0, empty = 0, failed = 0;
+
+  for (const s of (settings ?? []) as UserSettings[]) {
+    if (!isDigestDue(s, now)) continue;
+    try {
+      const since = s.last_digest_at ?? new Date(now.getTime() - 24 * 3600_000).toISOString();
+      const { data: follows } = await sb.from('follows').select('created_at, series(*)').eq('user_id', s.user_id);
+      const fl = (follows ?? []).map((f) => ({ created_at: f.created_at as string, series: f.series as unknown as Series }));
+      const ids = fl.map((f) => f.series.id);
+      const { data: chapters } = ids.length
+        ? await sb.from('chapters').select('*').in('series_id', ids).eq('is_backfill', false).eq('removed', false).gt('discovered_at', since).limit(1000)
+        : { data: [] };
+      const items = digestItems(fl, (chapters ?? []) as Chapter[], since);
+      if (items.length) {
+        const { data: u } = await sb.auth.admin.getUserById(s.user_id);
+        const to = u.user?.email;
+        if (!to) throw new Error('user has no email');
+        const unsub = `${app}/unsubscribe?token=${s.unsubscribe_token}`;
+        const { subject, html, text } = renderDigest(items, baseUrls, unsub);
+        const res = await resend.emails.send({
+          from, to, subject, html, text,
+          headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+        });
+        if (res.error) throw new Error(res.error.message);
+        sent++;
+      } else empty++;
+      // Mark the day done either way so an empty day is not re-checked every hour.
+      await sb.from('user_settings').update({ last_digest_at: now.toISOString() }).eq('user_id', s.user_id);
+    } catch (err) {
+      failed++;
+      console.error(`digest failed for ${s.user_id}:`, err instanceof Error ? err.message : err);
+    }
+  }
+  console.log({ sent, empty, failed });
+  if (failed) process.exitCode = 1;
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
