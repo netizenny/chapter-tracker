@@ -54,7 +54,7 @@ export default function Login() {
         if (bad) return bad;
         const { error } = await auth().signUp({ email: em, password });
         if (error) return error.message;
-        return go('confirm', `We sent a 6-digit code to ${em}. It can take a minute.`);
+        return go('confirm', `We sent an email to ${em}. Enter the 6-digit code from it, or click its link and then sign in here.`);
       }
       if (step === 'confirm') {
         const token = checkCode(code);
