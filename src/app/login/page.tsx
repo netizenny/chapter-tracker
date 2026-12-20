@@ -1,5 +1,5 @@
 'use client';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import { checkCode, checkCredentials, MIN_PASSWORD } from '@/lib/auth-form';
 import { createClient } from '@/lib/supabase/client';
@@ -10,11 +10,16 @@ type Step = 'signin' | 'signup' | 'confirm' | 'forgot' | 'reset';
 
 export default function Login() {
   const router = useRouter();
+  const params = useSearchParams();
   const [step, setStep] = useState<Step>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(
+    params.get('confirmed') ? { text: 'Email confirmed. Sign in with your email and password.' }
+      : params.get('link') ? { text: 'That link expired or was already used. Try signing in; if your email is not confirmed yet we will send a new code.', error: true }
+      : null,
+  );
   const [busy, setBusy] = useState(false);
   const auth = () => createClient().auth;
   const go = (s: Step, text?: string) => { setStep(s); setCode(''); setMsg(text ? { text } : null); };
@@ -43,7 +48,7 @@ export default function Login() {
         if (bad) return bad;
         const { error } = await auth().signInWithPassword({ email: em, password });
         if (error?.code === 'email_not_confirmed') {
-          await auth().resend({ type: 'signup', email: em });
+          await auth().resend({ type: 'signup', email: em, options: { emailRedirectTo: `${location.origin}/auth/confirm` } });
           return go('confirm', `Your email isn't confirmed yet. We sent a new code to ${em}.`);
         }
         if (error) return 'Wrong email or password.';
@@ -52,9 +57,9 @@ export default function Login() {
       if (step === 'signup') {
         const bad = checkCredentials(em, password);
         if (bad) return bad;
-        const { error } = await auth().signUp({ email: em, password });
+        const { error } = await auth().signUp({ email: em, password, options: { emailRedirectTo: `${location.origin}/auth/confirm` } });
         if (error) return error.message;
-        return go('confirm', `We sent an email to ${em}. Enter the 6-digit code from it, or click its link and then sign in here.`);
+        return go('confirm', `We sent an email to ${em}. Click its link (or enter its 6-digit code here). Already have an account? Use "Back" and sign in instead.`);
       }
       if (step === 'confirm') {
         const token = checkCode(code);
@@ -83,7 +88,7 @@ export default function Login() {
   };
 
   const resend = () => run(async () => {
-    const { error } = await auth().resend({ type: 'signup', email: email.trim().toLowerCase() });
+    const { error } = await auth().resend({ type: 'signup', email: email.trim().toLowerCase(), options: { emailRedirectTo: `${location.origin}/auth/confirm` } });
     if (error) return error.message;
     setMsg({ text: 'New code sent.' });
   });
