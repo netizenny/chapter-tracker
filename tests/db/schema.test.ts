@@ -87,3 +87,22 @@ test('series_to_check gives follower counts and is hidden from signed-in users',
   ]);
   await expect(asUser(A, () => db.query('select * from series_to_check'))).rejects.toThrow();
 });
+
+test('dashboard view: unread skips removed chapters, next chapter is the first unread, own rows only', async () => {
+  const [s] = await makeSeries(1);
+  await db.query(`insert into chapters(series_id, source_chapter_id, label, path, position, removed)
+    values ($1,'a','Ch 1','/1',0,false), ($1,'b','Ch 2','/2',1,false), ($1,'c','Ch 3','/3',2,true), ($1,'d','Ch 4','/4',3,false)`, [s]);
+  await db.query('insert into follows(user_id, series_id, last_read_position) values ($1, $3, 0), ($2, $3, null)', [A, B, s]);
+  const mine = await asUser(A, async () => (await db.query('select series_id, unread, next_position, next_label, next_path, base_url from dashboard')).rows);
+  expect(mine).toEqual([{ series_id: s, unread: 2, next_position: 1, next_label: 'Ch 2', next_path: '/2', base_url: 'https://asurascans.com' }]);
+  const theirs = await asUser(B, async () => (await db.query<{ unread: number }>('select unread from dashboard')).rows);
+  expect(theirs).toEqual([{ unread: 3 }]);
+});
+
+test('dashboard view: caught up has zero unread and no next chapter', async () => {
+  const [s] = await makeSeries(1);
+  await db.query(`insert into chapters(series_id, source_chapter_id, label, path, position) values ($1,'a','Ch 1','/1',0)`, [s]);
+  await db.query('insert into follows(user_id, series_id, last_read_position) values ($1, $2, 0)', [A, s]);
+  const rows = await asUser(A, async () => (await db.query('select unread, next_position from dashboard')).rows);
+  expect(rows).toEqual([{ unread: 0, next_position: null }]);
+});
