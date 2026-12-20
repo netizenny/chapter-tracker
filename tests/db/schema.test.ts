@@ -1,5 +1,5 @@
 import { PGlite } from '@electric-sql/pglite';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { beforeEach, expect, test } from 'vitest';
 
 const A = '00000000-0000-0000-0000-00000000000a';
@@ -14,7 +14,7 @@ async function asUser<T>(uid: string, fn: () => Promise<T>): Promise<T> {
 beforeEach(async () => {
   db = new PGlite();
   await db.exec(readFileSync('tests/db/supabase-stub.sql', 'utf8'));
-  await db.exec(readFileSync('supabase/migrations/0001_init.sql', 'utf8'));
+  for (const f of readdirSync('supabase/migrations').sort()) await db.exec(readFileSync(`supabase/migrations/${f}`, 'utf8'));
   await db.exec(`insert into auth.users(id) values ('${A}'), ('${B}');`);
 });
 
@@ -74,4 +74,16 @@ test('user_settings visible only to owner', async () => {
   await db.query('insert into user_settings(user_id) values ($1), ($2)', [A, B]);
   const rows = await asUser(A, async () => (await db.query('select user_id from user_settings')).rows);
   expect(rows).toEqual([{ user_id: A }]);
+});
+
+test('series_to_check gives follower counts and is hidden from signed-in users', async () => {
+  const [s, t] = await makeSeries(2);
+  await db.query('insert into follows(user_id, series_id) values ($1, $2), ($3, $2)', [A, s, B]);
+  const { rows } = await db.query<{ id: string; follower_count: number; base_url: string; site_enabled: boolean }>(
+    'select id, follower_count, base_url, site_enabled from series_to_check order by follower_count desc');
+  expect(rows).toEqual([
+    { id: s, follower_count: 2, base_url: 'https://asurascans.com', site_enabled: true },
+    { id: t, follower_count: 0, base_url: 'https://asurascans.com', site_enabled: true },
+  ]);
+  await expect(asUser(A, () => db.query('select * from series_to_check'))).rejects.toThrow();
 });
