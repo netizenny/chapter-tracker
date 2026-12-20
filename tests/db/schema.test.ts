@@ -1,0 +1,77 @@
+import { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
+import { beforeEach, expect, test } from 'vitest';
+
+const A = '00000000-0000-0000-0000-00000000000a';
+const B = '00000000-0000-0000-0000-00000000000b';
+let db: PGlite;
+
+async function asUser<T>(uid: string, fn: () => Promise<T>): Promise<T> {
+  await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub', '${uid}', false);`);
+  try { return await fn(); } finally { await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false);`); }
+}
+
+beforeEach(async () => {
+  db = new PGlite();
+  await db.exec(readFileSync('tests/db/supabase-stub.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/0001_init.sql', 'utf8'));
+  await db.exec(`insert into auth.users(id) values ('${A}'), ('${B}');`);
+});
+
+async function makeSeries(n: number): Promise<string[]> {
+  const res = await db.query<{ id: string }>(
+    `insert into series(site_id, slug, title, type)
+     select 'asura', 's' || g, 'S' || g, 'manhwa' from generate_series(1, $1) g returning id`, [n]);
+  return res.rows.map((r) => r.id);
+}
+
+test('seeds the three launch sites, chikari disabled', async () => {
+  const { rows } = await db.query<{ id: string; enabled: boolean }>('select id, enabled from sites order by id');
+  expect(rows).toEqual([
+    { id: 'asura', enabled: true }, { id: 'chikari', enabled: false }, { id: 'reaper', enabled: true },
+  ]);
+});
+
+test('user A cannot see user B follows', async () => {
+  const [s] = await makeSeries(1);
+  await db.query('insert into follows(user_id, series_id) values ($1, $2)', [B, s]);
+  const rows = await asUser(A, async () => (await db.query('select * from follows')).rows);
+  expect(rows).toHaveLength(0);
+  const own = await asUser(B, async () => (await db.query('select * from follows')).rows);
+  expect(own).toHaveLength(1);
+});
+
+test('user cannot insert a follow for someone else', async () => {
+  const [s] = await makeSeries(1);
+  await expect(asUser(A, () => db.query('insert into follows(user_id, series_id) values ($1, $2)', [B, s])))
+    .rejects.toThrow();
+});
+
+test('101st follow is rejected with follow_cap_reached', async () => {
+  const ids = await makeSeries(101);
+  await db.query(`insert into follows(user_id, series_id) select $1, unnest($2::uuid[])`, [A, ids.slice(0, 100)]);
+  await expect(db.query('insert into follows(user_id, series_id) values ($1, $2)', [A, ids[100]]))
+    .rejects.toThrow('follow_cap_reached');
+});
+
+test('non-admin update of sites changes nothing; admin update works', async () => {
+  const n = await asUser(A, async () => (await db.query(`update sites set base_url = 'https://x.com' where id = 'asura'`)).affectedRows);
+  expect(n).toBe(0);
+  await db.query('insert into admins(user_id) values ($1)', [A]);
+  const m = await asUser(A, async () => (await db.query(`update sites set base_url = 'https://x.com' where id = 'asura'`)).affectedRows);
+  expect(m).toBe(1);
+});
+
+test('authenticated users can read series but not write them', async () => {
+  await makeSeries(1);
+  const rows = await asUser(A, async () => (await db.query('select * from series')).rows);
+  expect(rows).toHaveLength(1);
+  await expect(asUser(A, () => db.query(`insert into series(site_id, slug, title, type) values ('asura','x','X','manhwa')`)))
+    .rejects.toThrow();
+});
+
+test('user_settings visible only to owner', async () => {
+  await db.query('insert into user_settings(user_id) values ($1), ($2)', [A, B]);
+  const rows = await asUser(A, async () => (await db.query('select user_id from user_settings')).rows);
+  expect(rows).toEqual([{ user_id: A }]);
+});
