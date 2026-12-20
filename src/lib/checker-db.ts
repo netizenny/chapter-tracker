@@ -1,6 +1,8 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { CheckerDb, SeriesRow } from './checker';
 
+const PAGE = 1000;
+
 // No 'server-only' import: this module also runs in the plain-Node checker script.
 export function supabaseCheckerDb(sb: SupabaseClient): CheckerDb {
   const must = <T>({ data, error }: { data: T; error: { message: string } | null }) => {
@@ -9,13 +11,27 @@ export function supabaseCheckerDb(sb: SupabaseClient): CheckerDb {
   };
   return {
     async allSeries() {
-      return must(await sb.from('series_to_check').select('*')) as SeriesRow[];
+      const out: SeriesRow[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const page = (must(await sb.from('series_to_check').select('*').order('id').range(from, from + PAGE - 1)) ?? []) as SeriesRow[];
+        out.push(...page);
+        if (page.length < PAGE) return out;
+      }
     },
     async getSeries(id) {
       return must(await sb.from('series_to_check').select('*').eq('id', id).maybeSingle()) as SeriesRow | null;
     },
     async existingChapters(seriesId) {
-      return must(await sb.from('chapters').select('source_chapter_id, position, removed, is_backfill').eq('series_id', seriesId));
+      // PostgREST caps responses (1000 rows by default); long novels have more chapters than that.
+      const out: Awaited<ReturnType<CheckerDb['existingChapters']>> = [];
+      for (let from = 0; ; from += PAGE) {
+        const page = must(
+          await sb.from('chapters').select('source_chapter_id, position, removed, is_backfill')
+            .eq('series_id', seriesId).order('position').range(from, from + PAGE - 1),
+        ) ?? [];
+        out.push(...page);
+        if (page.length < PAGE) return out;
+      }
     },
     async upsertChapters(seriesId, rows) {
       if (!rows.length) return;

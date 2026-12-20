@@ -4,7 +4,7 @@ import type { Adapter, FetchedChapter } from './index';
 type ApiSeries = { slug: string; title: string; cover: string | null; type: string; public_url: string };
 type ApiChapter = { id: number; number: number; is_premium: boolean; early_access_until?: string | null; published_at: string | null };
 
-const kind = (t: string) => (t === 'novel' ? 'novel' : 'manhwa') as const;
+const kind = (t: string): 'manhwa' | 'novel' => (t === 'novel' ? 'novel' : 'manhwa');
 
 export const asura: Adapter = {
   siteId: 'asura',
