@@ -8,7 +8,7 @@ export type SiteSearch =
 
 export function parseQuery(q: string | null): string | null {
   const t = q?.trim() ?? '';
-  return t.length >= 2 && t.length <= 100 ? t : null;
+  return t.length >= 1 && t.length <= 100 ? t : null;
 }
 
 const timeout = (ms: number) => new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), ms));

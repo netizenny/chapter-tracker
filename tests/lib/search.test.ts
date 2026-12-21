@@ -6,8 +6,9 @@ import { parseQuery, searchAll } from '@/lib/search';
 const site = (id: string) => ({ id, name: id, base_url: `https://${id}.test`, enabled: true });
 const adapter = (search: Adapter['search']): Adapter => ({ siteId: 'x', search, fetchSeries: async () => ({ title: '', coverUrl: null, chapters: [] }) });
 
-test('query must be 2-100 chars after trimming', () => {
-  expect(parseQuery(' a ')).toBeNull();
+test('query must be 1-100 chars after trimming', () => {
+  expect(parseQuery('   ')).toBeNull();
+  expect(parseQuery(' s ')).toBe('s');
   expect(parseQuery(null)).toBeNull();
   expect(parseQuery('x'.repeat(101))).toBeNull();
   expect(parseQuery('  solo  ')).toBe('solo');

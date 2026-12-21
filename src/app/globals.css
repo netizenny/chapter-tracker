@@ -152,7 +152,7 @@ h2 { font-size: 16px; line-height: 24px; font-weight: 600; margin: 0; }
 .chapters li:hover button.here, .chapters button.here:focus-visible { color: var(--text); }
 
 /* Search */
-.searchbar { display: flex; gap: 8px; }
+.searchbar { display: flex; gap: 8px; align-items: center; }
 .searchbar input { flex: 1; }
 .segmented { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface); gap: 2px; }
 .segmented label { position: relative; }

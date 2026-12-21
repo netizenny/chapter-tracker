@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SiteSearch } from '@/lib/search';
 
 type Result = Extract<SiteSearch, { ok: true }>['results'][number];
@@ -11,17 +11,28 @@ export function SearchView({ initialQuery = '', initialSites = null }: { initial
   const [msg, setMsg] = useState<Record<string, string>>({});
   const [startAt, setStartAt] = useState<'latest' | 'beginning'>('latest');
 
-  async function search(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setSites(null);
-    const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
-    const body = await res.json();
-    setSites(res.ok ? body.sites : []);
-    if (!res.ok) setMsg({ _: body.error ?? 'Search failed' });
-    else setMsg({});
-    setBusy(false);
-  }
+  // Search as you type: wait for a pause, and drop replies to older queries.
+  const skipFirst = useRef(initialSites !== null);
+  useEffect(() => {
+    if (skipFirst.current) { skipFirst.current = false; return; }
+    const query = q.trim();
+    if (!query) return; // cleared in onChange
+    const ctrl = new AbortController();
+    const timer = setTimeout(async () => {
+      setBusy(true);
+      try {
+        const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`, { signal: ctrl.signal });
+        const body = await res.json();
+        setSites(res.ok ? body.sites : []);
+        setMsg(res.ok ? {} : { _: body.error ?? 'Search failed' });
+      } catch (err) {
+        if ((err as Error).name !== 'AbortError') setMsg({ _: 'Search failed' });
+      } finally {
+        if (!ctrl.signal.aborted) setBusy(false);
+      }
+    }, 300);
+    return () => { clearTimeout(timer); ctrl.abort(); };
+  }, [q]);
 
   async function follow(siteId: string, r: Result) {
     const key = `${siteId}/${r.slug}`;
@@ -45,9 +56,9 @@ export function SearchView({ initialQuery = '', initialSites = null }: { initial
           <p>Search the enabled sites by title. Following adds the series to your library.</p>
         </div>
       </div>
-      <form onSubmit={search} className="searchbar" role="search">
-        <input aria-label="Series title" placeholder="Series title" value={q} onChange={(e) => setQ(e.target.value)} minLength={2} maxLength={100} required />
-        <button className="primary" disabled={busy}>{busy ? 'Searching…' : 'Search'}</button>
+      <form onSubmit={(e) => e.preventDefault()} className="searchbar" role="search">
+        <input aria-label="Series title" placeholder="Series title" value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value.trim()) { setSites(null); setMsg({}); setBusy(false); } }} maxLength={100} autoFocus />
+        {busy && <span className="count" role="status">Searching…</span>}
       </form>
       <div className="search-options">
         <span id="start-at">New follows start</span>
