@@ -97,8 +97,10 @@ npm run dev
    - `APP_URL` (e.g. `https://chapter-tracker.onrender.com`)
    - `PC_CHECKER_TOKEN` (random string ≥32 chars, e.g. `openssl rand -hex 24`)
    - `INVITE_CODE` *(optional)* — require an invite code to sign up on `/login`
-5. **GitHub Actions secrets** — Add `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `RESEND_FROM`, `APP_URL`, and optional `ADMIN_ALERT_EMAIL`.
-6. **Resend** — Verify your sending domain and set `RESEND_FROM` to an address on that domain.
+5. **GitHub Actions secrets** — Add `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_URL`, and optional `ADMIN_ALERT_EMAIL`, plus either:
+   - **Gmail SMTP (free, no domain needed):** `GMAIL_USER`, `GMAIL_APP_PASSWORD` (Google App Password with 2-Step Verification), and optional `MAIL_FROM`.
+   - **Resend (optional alternative):** `RESEND_API_KEY` and `RESEND_FROM` (requires a verified domain to email other accounts).
+6. **Email auth (Supabase SMTP)** — For sending signup confirmation codes to other users, configure custom SMTP in Supabase using either Gmail (`smtp.gmail.com`, port `465`, user = your Gmail, password = your App Password) or Resend (`smtp.resend.com`, port `465`, user `resend`, password = your Resend API key).
 7. **PC fallback (optional)** — Create `.env.pc` in the repo root with `APP_URL` and `PC_CHECKER_TOKEN`, then run:
    ```powershell
    powershell -ExecutionPolicy Bypass -File checker/pc-task.ps1

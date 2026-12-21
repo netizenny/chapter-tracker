@@ -1,7 +1,7 @@
 // Hourly digest job (GitHub Actions). Sends each due user one email listing new chapters; skips users with nothing new.
 import { createClient } from '@supabase/supabase-js';
-import { Resend } from 'resend';
 import { digestItems, isDigestDue, renderDigest, renderWebhookText } from '../src/lib/digest';
+import { createMailer } from '../src/lib/mailer';
 import type { Chapter, Series, UserSettings } from '../src/lib/types';
 import { isSafePublicHttpsUrl } from '../src/lib/url';
 
@@ -15,8 +15,9 @@ const env = (k: string) => {
 
 async function main() {
   const sb = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
-  const resend = new Resend(env('RESEND_API_KEY'));
-  const from = env('RESEND_FROM'), app = env('APP_URL');
+  const mailer = createMailer();
+  if (!mailer) throw new Error('Set GMAIL_USER + GMAIL_APP_PASSWORD (or RESEND_API_KEY + RESEND_FROM)');
+  const app = env('APP_URL');
   const now = new Date();
 
   const settings: UserSettings[] = [];
@@ -63,11 +64,10 @@ async function main() {
         if (!to) throw new Error('user has no email');
         const unsub = `${app}/unsubscribe?token=${s.unsubscribe_token}`;
         const { subject, html, text } = renderDigest(items, baseUrls, unsub);
-        const res = await resend.emails.send({
-          from, to, subject, html, text,
+        await mailer.send({
+          to, subject, html, text,
           headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
         });
-        if (res.error) throw new Error(res.error.message);
         if (s.webhook_url && isSafePublicHttpsUrl(s.webhook_url)) {
           try {
             const wh = await fetch(s.webhook_url, {

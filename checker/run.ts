@@ -1,12 +1,12 @@
 // Update checker. Cloud: `tsx checker/run.ts --mode=cloud` (GitHub Actions, service key in env).
 // PC fallback: `tsx checker/run.ts --mode=pc` (reads .env.pc; talks to the web app with PC_CHECKER_TOKEN only).
 import { existsSync } from 'node:fs';
-import { Resend } from 'resend';
 import { adapters } from '../src/lib/adapters';
 import { createPoliteFetch } from '../src/lib/adapters/http';
 import type { CheckResult } from '../src/lib/check';
 import { applyResult, runChecker, selectSeriesToCheck, type SeriesRow } from '../src/lib/checker';
 import { getCheckerDb } from '../src/lib/checker-db';
+import { createMailer } from '../src/lib/mailer';
 
 const RETRY_DELAYS_MS = [2_000, 5_000];
 const PC_FETCH_TIMEOUT_MS = 90_000;
@@ -53,19 +53,19 @@ async function main() {
     });
     console.log(`cloud: ${list.length} series`, stats);
     const alertTo = process.env.ADMIN_ALERT_EMAIL;
-    const resendKey = process.env.RESEND_API_KEY;
-    const resendFrom = process.env.RESEND_FROM;
+    const mailer = createMailer();
     const brokenSites = [...bySite].filter(([, st]) => st.errors >= 2 && st.checked === 0);
-    if (alertTo && resendKey && resendFrom && brokenSites.length > 0) {
-      const resend = new Resend(resendKey);
+    if (alertTo && mailer && brokenSites.length > 0) {
       const summary = brokenSites.map(([siteId, st]) => `- ${siteId}: ${st.errors} errors, 0 succeeded`).join('\n');
-      const res = await resend.emails.send({
-        from: resendFrom,
-        to: alertTo,
-        subject: `Chapter Tracker alert: ${brokenSites.map(([id]) => id).join(', ')} failing`,
-        text: `The cloud checker detected repeated failures with zero successes:\n\n${summary}\n\nCheck the adapter or site status in Admin.`,
-      });
-      if (res.error) console.error('admin alert failed:', res.error.message);
+      try {
+        await mailer.send({
+          to: alertTo,
+          subject: `Chapter Tracker alert: ${brokenSites.map(([id]) => id).join(', ')} failing`,
+          text: `The cloud checker detected repeated failures with zero successes:\n\n${summary}\n\nCheck the adapter or site status in Admin.`,
+        });
+      } catch (err) {
+        console.error('admin alert failed:', err instanceof Error ? err.message : err);
+      }
     }
     return;
   }
