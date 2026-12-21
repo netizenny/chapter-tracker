@@ -45,7 +45,7 @@ If you read manhwa or web novels across multiple sites, keeping track of which s
 | Site | Status | Notes |
 |---|---|---|
 | **Asura Scans** (`asurascans.com`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Tracks free releases automatically |
-| **chikari.moe** (`chikari.moe`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Supports English manhwa & novel chapters |
+| **chikari.moe** (`chikari.moe`) | ![Off](https://img.shields.io/badge/Off-6b7280?style=flat-square) | Adapter works, but the site blocks our cloud host (403) |
 | **MangaDex** (`mangadex.org`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Official JSON API with duplicate release deduplication |
 | **Reaper Scans** (`reaperscans.com`) | ![Planned](https://img.shields.io/badge/Planned-6b7280?style=flat-square) | Awaiting a working domain & adapter |
 

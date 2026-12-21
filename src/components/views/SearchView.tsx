@@ -83,7 +83,7 @@ export function SearchView({
       <form onSubmit={(e) => e.preventDefault()} className="searchbar" role="search">
         <input
           aria-label="Series title or URL"
-          placeholder="Series title or URL (Asura, Chikari, MangaDex)"
+          placeholder="Series title or URL (Asura, MangaDex)"
           value={q}
           onChange={(e) => {
             const val = e.target.value;

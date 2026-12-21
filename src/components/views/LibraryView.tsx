@@ -27,7 +27,7 @@ export function LibraryView({ rows, current, now }: { rows: DashboardRow[]; curr
 
       {rows.length === 0 ? (
         <div className="panel empty">
-          <p>Nothing followed yet. Search by title or paste a link from Asura Scans, Chikari, or MangaDex.</p>
+          <p>Nothing followed yet. Search by title or paste a link from Asura Scans or MangaDex.</p>
           <Link href="/search" className="btn primary">Add a series</Link>
         </div>
       ) : (

@@ -20,7 +20,7 @@ export default function Privacy() {
         <li>Supabase stores accounts and data. The web host serves the app and may log IP addresses.</li>
         <li>GitHub Actions runs the update checks and digests. An email provider (Gmail or Resend) delivers the emails.</li>
         <li>Cloudflare Turnstile may check that sign-ins come from a person.</li>
-        <li>Asura Scans and Chikari covers load directly from those sites, so they can see your IP address, as they do when you open a chapter.</li>
+        <li>Asura Scans covers load directly from that site, so it can see your IP address, as it does when you open a chapter.</li>
       </ul>
       <p>Your data is not sold or shared with anyone else.</p>
       <h2>Your choices</h2>
@@ -28,7 +28,7 @@ export default function Privacy() {
       <h2>Contact</h2>
       <p>Open an issue on <a href="https://github.com/netizenny/chapter-tracker/issues">GitHub</a>. Issues are public, so leave out private details.</p>
       <h2>Sources</h2>
-      <p>Series data and covers come from <a href="https://mangadex.org">MangaDex</a>, <a href="https://asurascans.com">Asura Scans</a> and <a href="https://chikari.moe">chikari.moe</a>. Chapters are read on those sites. Chapter Tracker is not affiliated with them.</p>
+      <p>Series data and covers come from <a href="https://mangadex.org">MangaDex</a> and <a href="https://asurascans.com">Asura Scans</a>. Chapters are read on those sites. Chapter Tracker is not affiliated with them.</p>
     </article>
   );
 }
