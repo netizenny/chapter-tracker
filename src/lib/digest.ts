@@ -16,14 +16,18 @@ function localParts(d: Date, timeZone: string) {
   return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), weekday: WEEKDAYS[p.weekday] ?? 0 };
 }
 
-/** True from the user's chosen local hour until midnight, at most once per local calendar day
- * (and on the chosen weekday when digest_frequency is 'weekly'). */
+/** True when the user's most recent scheduled local slot (daily, or weekly on the chosen weekday) has passed
+ * and no digest was sent since. A late job run still sends, even after midnight: GitHub can delay runs by hours. */
 export function isDigestDue(s: DueFields, now: Date): boolean {
   if (!s.email_enabled) return false;
   const here = localParts(now, s.timezone);
-  if (s.digest_frequency === 'weekly' && here.weekday !== (s.digest_day ?? 0)) return false;
-  if (here.hour < s.digest_hour) return false;
-  return !s.last_digest_at || localParts(new Date(s.last_digest_at), s.timezone).date < here.date;
+  const weekly = s.digest_frequency === 'weekly';
+  let daysBack = weekly ? (here.weekday - (s.digest_day ?? 0) + 7) % 7 : 0;
+  if (daysBack === 0 && here.hour < s.digest_hour) daysBack = weekly ? 7 : 1;
+  if (!s.last_digest_at) return daysBack === 0;
+  const slotDate = new Date(Date.parse(here.date) - daysBack * 86_400_000).toISOString().slice(0, 10);
+  const last = localParts(new Date(s.last_digest_at), s.timezone);
+  return last.date < slotDate || (last.date === slotDate && last.hour < s.digest_hour);
 }
 
 export type DigestItem = { series: Series; newChapters: Chapter[] };

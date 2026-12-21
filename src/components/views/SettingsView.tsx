@@ -1,4 +1,5 @@
-import { InstallAppButton, LibraryBackupControls, SettingsForm, SignOutButton, type SaveResult, type SettingsFormValues } from '@/components/SettingsForm';
+import Link from 'next/link';
+import { DeleteAccountForm, InstallAppButton, LibraryBackupControls, SettingsForm, SignOutButton, type SaveResult, type SettingsFormValues } from '@/components/SettingsForm';
 
 export type SettingsValues = SettingsFormValues;
 
@@ -49,9 +50,12 @@ export function SettingsView({
       <div className="setting">
         <div>
           <h2>Account</h2>
-          <p>Manage your session on this browser.</p>
+          <p>Sign out, or delete your account and data. See <Link href="/privacy">privacy and sources</Link>.</p>
         </div>
-        <SignOutButton />
+        <div style={{ display: 'grid', gap: 14 }}>
+          <SignOutButton />
+          <DeleteAccountForm email={email} />
+        </div>
       </div>
     </>
   );

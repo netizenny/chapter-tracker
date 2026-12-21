@@ -9,7 +9,8 @@ export class BlockedError extends Error {
 
 export type PoliteFetch = (url: string) => Promise<string>;
 
-const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36';
+// Identify honestly: MangaDex's API rules forbid spoofed user agents.
+export const USER_AGENT = 'ChapterTracker/1.0';
 
 export function isChallengePage(status: number, body: string): boolean {
   // 429/503 are rate limits or outages: retry next run instead of parking the series on the PC.
@@ -44,7 +45,7 @@ export function createPoliteFetch(opts: { minGapMs?: number; maxConcurrent?: num
     await acquire(h);
     try {
       const res = await fetchImpl(url, {
-        headers: { 'User-Agent': UA, Accept: 'application/json, text/html;q=0.9' },
+        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json, text/html;q=0.9' },
         signal: AbortSignal.timeout(20_000),
       });
       const body = await res.text();
@@ -56,3 +57,8 @@ export function createPoliteFetch(opts: { minGapMs?: number; maxConcurrent?: num
     }
   };
 }
+
+// One queue for every web route, so together they stay under source limits (MangaDex: about 5 requests/s per IP).
+// On globalThis because Next.js may load this module once per route bundle.
+const g = globalThis as { __webHttp?: PoliteFetch };
+export const webHttp: PoliteFetch = (g.__webHttp ??= createPoliteFetch({ minGapMs: 300 }));

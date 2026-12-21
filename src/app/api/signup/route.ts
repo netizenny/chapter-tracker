@@ -6,7 +6,8 @@ import { createClient } from '@/lib/supabase/server';
 const signupLimiter = createRateLimiter({ limit: 10, windowMs: 15 * 60_000 });
 
 export async function POST(req: Request) {
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  // Render sits behind Cloudflare, which sets cf-connecting-ip itself; a client can prepend to x-forwarded-for.
+  const ip = req.headers.get('cf-connecting-ip') || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   const limit = signupLimiter.check(ip);
   if (!limit.ok) {
     return Response.json(
@@ -35,7 +36,10 @@ export async function POST(req: Request) {
   const { error } = await supabase.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo: `${base}/auth/confirm` },
+    options: {
+      emailRedirectTo: `${base}/auth/confirm`,
+      captchaToken: typeof body?.captchaToken === 'string' ? body.captchaToken : undefined, // verified by Supabase
+    },
   });
   if (error) return Response.json({ error: error.message }, { status: 400 });
   return Response.json({ ok: true });

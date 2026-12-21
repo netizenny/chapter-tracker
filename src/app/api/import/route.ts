@@ -1,13 +1,12 @@
 import { adapters } from '@/lib/adapters';
-import { createPoliteFetch } from '@/lib/adapters/http';
+import { webHttp as http } from '@/lib/adapters/http';
 import { getUser, unauthorized } from '@/lib/auth';
 import { followSeries } from '@/lib/follow';
 import { supabaseFollowDb } from '@/lib/follow-db';
 import { createRateLimiter } from '@/lib/rate-limit';
 import { createAdminClient } from '@/lib/supabase/admin';
 
-const http = createPoliteFetch({ minGapMs: 300 });
-const importLimiter = createRateLimiter({ limit: 5, windowMs: 60_000 });
+const importLimiter = createRateLimiter({ limit: 5, windowMs: 24 * 3600_000 });
 const VALID_STATUS = new Set(['reading', 'on_hold', 'completed', 'dropped']);
 
 export async function POST(req: Request) {

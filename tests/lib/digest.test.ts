@@ -87,3 +87,18 @@ test('renderWebhookText formats concise markdown with links', () => {
   expect(msg).toContain('**1 new chapter in 1 series**');
   expect(msg).toContain('https://asurascans.com/c/5');
 });
+
+test('a run delayed past midnight still sends the missed daily digest, once', () => {
+  const u = s({ timezone: 'UTC', last_digest_at: '2026-04-04T21:10:00Z' });
+  expect(isDigestDue(u, new Date('2026-04-05T20:50:00Z'))).toBe(false);
+  expect(isDigestDue(u, new Date('2026-04-06T03:00:00Z'))).toBe(true);
+  expect(isDigestDue({ ...u, last_digest_at: '2026-04-06T03:00:00Z' }, new Date('2026-04-06T12:00:00Z'))).toBe(false);
+  expect(isDigestDue({ ...u, last_digest_at: '2026-04-06T03:00:00Z' }, new Date('2026-04-06T21:00:00Z'))).toBe(true);
+});
+
+test('a weekly digest missed on its day goes out on the next run, not a week later', () => {
+  const u = s({ timezone: 'UTC', digest_frequency: 'weekly', digest_day: 0, last_digest_at: '2026-03-29T21:10:00Z' });
+  expect(isDigestDue(u, new Date('2026-04-05T20:50:00Z'))).toBe(false); // Sunday, before the hour
+  expect(isDigestDue(u, new Date('2026-04-06T05:00:00Z'))).toBe(true); // Monday
+  expect(isDigestDue({ ...u, last_digest_at: '2026-04-06T05:00:00Z' }, new Date('2026-04-11T23:00:00Z'))).toBe(false);
+});

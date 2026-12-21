@@ -219,3 +219,51 @@ export function SignOutButton() {
     </div>
   );
 }
+
+export function DeleteAccountForm({ email }: { email: string }) {
+  const router = useRouter();
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const res = await fetch('/api/account', {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: typed }),
+      });
+      if (!res.ok) {
+        setError((await res.json().catch(() => null))?.error ?? 'Could not delete your account.');
+        return;
+      }
+      await createClient().auth.signOut({ scope: 'local' });
+      router.replace('/login');
+      router.refresh();
+    } catch {
+      setError('Could not delete your account.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="panel pad form">
+      <div>
+        <strong>Delete account</strong>
+        <p className="muted" style={{ margin: '2px 0 0' }}>Permanently removes your account, follows, notes and settings. This cannot be undone.</p>
+      </div>
+      <label>
+        Type {email} to confirm
+        <input type="email" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} required />
+      </label>
+      <div className="foot" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <span className="error" role="status">{error}</span>
+        <button className="danger" disabled={busy || typed.trim().toLowerCase() !== email.toLowerCase()}>{busy ? 'Deleting…' : 'Delete account'}</button>
+      </div>
+    </form>
+  );
+}

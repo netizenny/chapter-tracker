@@ -2,7 +2,9 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { checkCode, checkCredentials, MIN_PASSWORD } from '@/lib/auth-form';
+import Link from 'next/link';
 import { Brand } from '@/components/Brand';
+import { Turnstile, TURNSTILE_SITE_KEY } from '@/components/Turnstile';
 import { createClient } from '@/lib/supabase/client';
 
 // Sign up with email + password, confirm once with a 6-digit emailed code, then sign in with email + password.
@@ -24,6 +26,10 @@ export default function Login() {
       : null,
   );
   const [busy, setBusy] = useState(false);
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const captchaToken = captcha ?? undefined;
+  const waiting = busy || (!!TURNSTILE_SITE_KEY && !captcha);
 
   useEffect(() => {
     fetch('/api/invite')
@@ -44,6 +50,9 @@ export default function Login() {
       setMsg({ text: e instanceof Error ? e.message : 'Something went wrong.', error: true });
     } finally {
       setBusy(false);
+      // Supabase accepts each CAPTCHA token once; get a fresh one for the next request.
+      setCaptcha(null);
+      setAttempt((n) => n + 1);
     }
   }
 
@@ -56,10 +65,9 @@ export default function Login() {
       if (step === 'signin') {
         const bad = checkCredentials(em, password);
         if (bad) return bad;
-        const { error } = await auth().signInWithPassword({ email: em, password });
+        const { error } = await auth().signInWithPassword({ email: em, password, options: { captchaToken } });
         if (error?.code === 'email_not_confirmed') {
-          await auth().resend({ type: 'signup', email: em, options: { emailRedirectTo: `${location.origin}/auth/confirm` } });
-          return go('confirm', `Your email isn't confirmed yet. We sent a new code to ${em}.`);
+          return go('confirm', `Your email isn't confirmed yet. Enter the code we sent to ${em}, or press "Send a new code".`);
         }
         if (error) return 'Wrong email or password.';
         return done();
@@ -70,7 +78,7 @@ export default function Login() {
         const res = await fetch('/api/signup', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ email: em, password, code: inviteCode }),
+          body: JSON.stringify({ email: em, password, code: inviteCode, captchaToken }),
         });
         const body = await res.json().catch(() => null);
         if (!res.ok) return body?.error ?? 'Could not create account.';
@@ -79,13 +87,13 @@ export default function Login() {
       if (step === 'confirm') {
         const token = checkCode(code);
         if (!token) return 'Enter the 6-digit code from the email.';
-        const { error } = await auth().verifyOtp({ email: em, token, type: 'signup' });
+        const { error } = await auth().verifyOtp({ email: em, token, type: 'signup', options: { captchaToken } });
         if (error) return 'That code is wrong or expired. Send a new one.';
         return done();
       }
       if (step === 'forgot') {
         if (checkCredentials(em, 'x'.repeat(MIN_PASSWORD))) return 'Enter a valid email address.';
-        const { error } = await auth().resetPasswordForEmail(em);
+        const { error } = await auth().resetPasswordForEmail(em, { captchaToken });
         if (error) return error.message;
         return go('reset', `If ${em} has an account, a 6-digit code is on its way.`);
       }
@@ -94,7 +102,7 @@ export default function Login() {
       if (!token) return 'Enter the 6-digit code from the email.';
       const bad = checkCredentials(em, password);
       if (bad) return bad;
-      const v = await auth().verifyOtp({ email: em, token, type: 'recovery' });
+      const v = await auth().verifyOtp({ email: em, token, type: 'recovery', options: { captchaToken } });
       if (v.error) return 'That code is wrong or expired. Start again.';
       const { error } = await auth().updateUser({ password });
       if (error) return error.message;
@@ -103,7 +111,7 @@ export default function Login() {
   };
 
   const resend = () => run(async () => {
-    const { error } = await auth().resend({ type: 'signup', email: email.trim().toLowerCase(), options: { emailRedirectTo: `${location.origin}/auth/confirm` } });
+    const { error } = await auth().resend({ type: 'signup', email: email.trim().toLowerCase(), options: { emailRedirectTo: `${location.origin}/auth/confirm`, captchaToken } });
     if (error) return error.message;
     setMsg({ text: 'New code sent.' });
   });
@@ -146,18 +154,20 @@ export default function Login() {
           </label>
         )}
         {msg && <p className={msg.error ? 'error' : 'muted'} role="status" style={{ margin: 0 }}>{msg.text}</p>}
-        <button className="primary" disabled={busy}>
-          {busy ? 'Please wait…' : { signin: 'Sign in', signup: 'Create account', confirm: 'Confirm', forgot: 'Send code', reset: 'Save password' }[step]}
+        {TURNSTILE_SITE_KEY && <Turnstile key={attempt} onToken={setCaptcha} />}
+        <button className="primary" disabled={waiting}>
+          {busy ? 'Please wait…' : waiting ? 'Checking you are human…' : { signin: 'Sign in', signup: 'Create account', confirm: 'Confirm', forgot: 'Send code', reset: 'Save password' }[step]}
         </button>
         <div className="links">
           {step === 'signin' && <><a href="#" onClick={(e) => { e.preventDefault(); go('signup'); }}>Create an account</a>
             <a href="#" onClick={(e) => { e.preventDefault(); go('forgot'); }}>Forgot password?</a></>}
           {step === 'signup' && <a href="#" onClick={(e) => { e.preventDefault(); go('signin'); }}>I already have an account</a>}
-          {step === 'confirm' && <><button type="button" className="text" onClick={resend} disabled={busy}>Send a new code</button>
+          {step === 'confirm' && <><button type="button" className="text" onClick={resend} disabled={waiting}>Send a new code</button>
             <a href="#" onClick={(e) => { e.preventDefault(); go('signin'); }}>Back</a></>}
           {(step === 'forgot' || step === 'reset') && <a href="#" onClick={(e) => { e.preventDefault(); go('signin'); }}>Back to sign in</a>}
         </div>
       </form>
+      <p className="faint" style={{ margin: 0, fontSize: 13 }}><Link href="/privacy">Privacy and sources</Link></p>
     </section>
   );
 }

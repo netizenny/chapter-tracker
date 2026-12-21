@@ -1,12 +1,11 @@
 import { adapters } from '@/lib/adapters';
-import { createPoliteFetch } from '@/lib/adapters/http';
+import { webHttp as http } from '@/lib/adapters/http';
 import { getUser, unauthorized } from '@/lib/auth';
 import { runCheck } from '@/lib/check';
 import { applyResult } from '@/lib/checker';
 import { getCheckerDb } from '@/lib/checker-db';
 import { createRateLimiter } from '@/lib/rate-limit';
 
-const http = createPoliteFetch({ minGapMs: 300 });
 const checkLimiter = createRateLimiter({ limit: 10, windowMs: 60_000 });
 const COOLDOWN_MS = 10 * 60_000;
 
@@ -40,6 +39,6 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   }
 
   const result = await runCheck(adapter, series.base_url, series.slug, http);
-  await applyResult(db, series, result, 'cloud');
+  await applyResult(db, series, result, 'web');
   return Response.json({ ok: true, kind: result.kind });
 }

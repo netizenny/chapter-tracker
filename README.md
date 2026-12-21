@@ -78,8 +78,8 @@ npm run dev
 
 - **Web App (`src/app/`, `src/components/`)**: Next.js App Router with Supabase Auth, Row Level Security (RLS), and `security_invoker` views (`dashboard`, `series_to_check`).
 - **Site Adapters (`src/lib/adapters/`)**: Modular adapters (`asura.ts`, `chikari.ts`, `mangadex.ts`) registered in `index.ts`, plus URL auto-detection in `parse-url.ts`. Polite per-host rate limiting and Cloudflare challenge detection live in `http.ts`.
-- **Cloud Checker (`checker/run.ts --mode=cloud`)**: Runs every 2 hours via GitHub Actions (`.github/workflows/check.yml`). Supports optional `ADMIN_ALERT_EMAIL` failure alerts via Gmail SMTP or Resend when a site fails repeatedly with zero successes.
-- **Digest & Webhooks (`checker/digest.ts`)**: Runs hourly via GitHub Actions (`.github/workflows/digest.yml`). Sends daily or weekly emails via Gmail SMTP or Resend and optional Discord/Slack webhook notifications.
+- **Cloud Checker (`checker/run.ts --mode=cloud`)**: Scheduled every 2 hours via GitHub Actions (`.github/workflows/check.yml`); GitHub often starts scheduled runs hours late. Checks the least recently checked series first and removes series nobody has followed for a day. Supports optional `ADMIN_ALERT_EMAIL` failure alerts via Gmail SMTP or Resend when a site fails repeatedly with zero successes.
+- **Digest & Webhooks (`checker/digest.ts`)**: Scheduled hourly via GitHub Actions (`.github/workflows/digest.yml`); a digest missed because of a late run goes out on the next one. Run the workflow by hand with `send_test` to email `ADMIN_ALERT_EMAIL` a test. Sends daily or weekly emails via Gmail SMTP or Resend and optional Discord/Slack webhook notifications.
 - **PC Fallback (`checker/pc-task.ps1`)**: Optional Windows Scheduled Task that fetches cloud-blocked series from your PC using only `PC_CHECKER_TOKEN` (no database service key).
 
 ### Deploying Your Own Instance
@@ -97,6 +97,7 @@ npm run dev
    - `APP_URL` (e.g. `https://chapter-tracker.onrender.com`)
    - `PC_CHECKER_TOKEN` (random string ≥32 chars, e.g. `openssl rand -hex 24`)
    - `INVITE_CODE` *(optional)* — require an invite code to sign up on `/login` (checked server-side in `POST /api/signup` with rate limiting). For strict invite-only access, also enforce it at the Supabase layer (e.g. a Supabase Before User Created Auth Hook), since Supabase's anon key is public.
+   - `NEXT_PUBLIC_TURNSTILE_SITE_KEY` *(optional, recommended for public sites)* — Cloudflare Turnstile CAPTCHA on `/login`. Deploy with the site key first, then enable CAPTCHA with the secret key in Supabase → Authentication → Bot and Abuse Protection. The other way round locks everyone out.
 5. **GitHub Actions secrets** — Add `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_URL`, and optional `ADMIN_ALERT_EMAIL`, plus either:
    - **Gmail SMTP (free, no domain needed):** `GMAIL_USER`, `GMAIL_APP_PASSWORD` (Google App Password with 2-Step Verification), and optional `MAIL_FROM`.
    - **Resend (optional alternative):** `RESEND_API_KEY` and `RESEND_FROM` (requires a verified domain to email other accounts).

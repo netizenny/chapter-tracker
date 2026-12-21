@@ -46,9 +46,18 @@ export function supabaseCheckerDb(sb: SupabaseClient): CheckerDb {
   };
 }
 
-export function getCheckerDb(): CheckerDb {
+function serviceClient(): SupabaseClient {
   const url = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set');
-  return supabaseCheckerDb(createClient(url, key, { auth: { persistSession: false } }));
+  return createClient(url, key, { auth: { persistSession: false } });
+}
+
+export const getCheckerDb = (): CheckerDb => supabaseCheckerDb(serviceClient());
+
+/** Deletes series (and their chapters) nobody follows any more; returns how many. */
+export async function purgeUnfollowedSeries(): Promise<number> {
+  const { data, error } = await serviceClient().rpc('purge_unfollowed_series');
+  if (error) throw new Error(error.message);
+  return data as number;
 }

@@ -5,11 +5,13 @@ import { adapters } from '../src/lib/adapters';
 import { createPoliteFetch } from '../src/lib/adapters/http';
 import type { CheckResult } from '../src/lib/check';
 import { applyResult, runChecker, selectSeriesToCheck, type SeriesRow } from '../src/lib/checker';
-import { getCheckerDb } from '../src/lib/checker-db';
+import { getCheckerDb, purgeUnfollowedSeries } from '../src/lib/checker-db';
 import { createMailer } from '../src/lib/mailer';
 
 const RETRY_DELAYS_MS = [2_000, 5_000];
 const PC_FETCH_TIMEOUT_MS = 90_000;
+// Stop starting new series well before the job is killed (check.yml: 100 min, pc-task.ps1: 30 min).
+const BUDGET_MS = { cloud: 85 * 60_000, pc: 20 * 60_000 };
 
 async function fetchWithRetry(url: URL, init: RequestInit, attempts = 3): Promise<Response> {
   let lastErr: unknown;
@@ -32,6 +34,7 @@ async function fetchWithRetry(url: URL, init: RequestInit, attempts = 3): Promis
 async function main() {
   const mode = process.argv.includes('--mode=pc') ? 'pc' : process.argv.includes('--mode=cloud') ? 'cloud' : null;
   if (!mode) throw new Error('usage: tsx checker/run.ts --mode=cloud|pc');
+  const deadline = Date.now() + BUDGET_MS[mode];
   const http = createPoliteFetch();
   const log = (m: string) => console.log(m);
 
@@ -43,6 +46,7 @@ async function main() {
       adapters,
       http,
       log,
+      deadline,
       apply: async (s, r) => {
         const cur = bySite.get(s.site_id) ?? { checked: 0, errors: 0 };
         if (r.kind === 'ok') cur.checked++;
@@ -52,6 +56,11 @@ async function main() {
       },
     });
     console.log(`cloud: ${list.length} series`, stats);
+    try {
+      console.log(`purged ${await purgeUnfollowedSeries()} unfollowed series`);
+    } catch (err) {
+      console.error('purge failed (is migration 0007 applied?):', err instanceof Error ? err.message : err);
+    }
     const alertTo = process.env.ADMIN_ALERT_EMAIL;
     const mailer = createMailer();
     const brokenSites = [...bySite].filter(([, st]) => st.errors >= 2 && st.checked === 0);
@@ -81,7 +90,7 @@ async function main() {
     const r = await fetchWithRetry(new URL('/api/pc-results', app), { method: 'POST', headers, body: JSON.stringify({ seriesId: s.id, result }) });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
   };
-  const stats = await runChecker(series, { adapters, http, log, apply: post });
+  const stats = await runChecker(series, { adapters, http, log, deadline, apply: post });
   console.log(`pc: ${series.length} series`, stats);
 }
 

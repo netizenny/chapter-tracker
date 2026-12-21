@@ -156,3 +156,16 @@ test('authenticated users cannot forge or reset server-managed user_settings fie
   );
   expect(new Date(afterServiceUpdate.last_digest_at).toISOString()).toBe(oldDate);
 });
+
+test('purge removes only old unfollowed series and is closed to signed-in users', async () => {
+  const [followed, stale, fresh] = await makeSeries(3);
+  await db.query(`update series set last_checked_at = now() - interval '2 days' where id = any($1::uuid[])`, [[followed, stale]]);
+  await db.query('update series set last_checked_at = now() where id = $1', [fresh]);
+  await db.query('insert into follows(user_id, series_id) values ($1, $2)', [A, followed]);
+  await db.query(`insert into chapters(series_id, source_chapter_id, label, path, position) values ($1,'a','Ch 1','/1',0)`, [stale]);
+  await expect(asUser(A, () => db.query('select purge_unfollowed_series()'))).rejects.toThrow('permission denied');
+  expect((await db.query('select purge_unfollowed_series() as n')).rows).toEqual([{ n: 1 }]);
+  const left = (await db.query<{ id: string }>('select id from series')).rows.map((r) => r.id).sort();
+  expect(left).toEqual([followed, fresh].sort());
+  expect((await db.query('select 1 from chapters')).rows).toHaveLength(0);
+});

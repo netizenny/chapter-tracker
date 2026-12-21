@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { coverSrc } from '@/lib/cover';
 
 export function CoverImage({ src, lazy = false }: { src: string | null; lazy?: boolean }) {
   const [broken, setBroken] = useState(false);
@@ -7,7 +8,7 @@ export function CoverImage({ src, lazy = false }: { src: string | null; lazy?: b
   return (
     <img
       className="cover"
-      src={src}
+      src={coverSrc(src)}
       alt=""
       loading={lazy ? 'lazy' : undefined}
       onError={() => setBroken(true)}

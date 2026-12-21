@@ -54,7 +54,7 @@ export async function followSeries(
       if (result.kind !== 'ok') return { ok: false, status: 502, error: 'source_unavailable' };
       series = await db.createSeries({ site_id: site.id, slug: input.slug, title: result.title, cover_url: result.coverUrl, type: input.type });
     }
-    await applyResult(db.checker, series, result, 'cloud', now);
+    await applyResult(db.checker, series, result, 'web', now);
   }
 
   let last: number | null = null;

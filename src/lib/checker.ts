@@ -3,7 +3,8 @@ import type { PoliteFetch } from './adapters/http';
 import { planChapterWrites, runCheck, type ChapterUpsert, type CheckResult } from './check';
 import type { Chapter, Series } from './types';
 
-export type Mode = 'cloud' | 'pc';
+/** 'web' = a user's follow or "Check now" from the web app. */
+export type Mode = 'cloud' | 'pc' | 'web';
 export type SeriesRow = Series & { base_url: string; site_enabled: boolean; follower_count: number };
 
 // Storage port: implemented over Supabase in checker-db.ts and in memory in tests.
@@ -18,19 +19,25 @@ export interface CheckerDb {
 
 const BLOCK_LIMIT = 3;
 
-// Cloud retries blocked series on the first run of each UTC day so a site that drops Cloudflare comes back.
-const isDailyRetry = (now: Date) => now.getUTCHours() < 2;
+// Cloud retries blocked series early each UTC day so a site that drops Cloudflare comes back.
+// Six hours wide because GitHub often delays scheduled runs past a two-hour slot.
+const isDailyRetry = (now: Date) => now.getUTCHours() < 6;
 
-export async function selectSeriesToCheck(db: CheckerDb, mode: Mode, now = new Date()): Promise<SeriesRow[]> {
+// Blocked series go last so their retries cannot trip BLOCK_LIMIT before healthy ones are checked.
+// Then least recently checked first, so a run that hits its deadline never starves the same series.
+const byPriority = (a: SeriesRow, b: SeriesRow) =>
+  Number(a.blocked_in_cloud) - Number(b.blocked_in_cloud) || Date.parse(a.last_checked_at ?? '1970-01-01') - Date.parse(b.last_checked_at ?? '1970-01-01');
+
+export async function selectSeriesToCheck(db: CheckerDb, mode: Exclude<Mode, 'web'>, now = new Date()): Promise<SeriesRow[]> {
   return (await db.allSeries()).filter(
     (s) => s.site_enabled && s.follower_count > 0 && (mode === 'pc' ? s.blocked_in_cloud : !s.blocked_in_cloud || isDailyRetry(now)),
-  );
+  ).sort(byPriority);
 }
 
 export async function applyResult(db: CheckerDb, series: Series, result: CheckResult, mode: Mode, now = new Date()) {
   const at = now.toISOString();
   if (result.kind === 'blocked') {
-    await db.updateSeries(series.id, { last_checked_at: at, ...(mode === 'cloud' ? { blocked_in_cloud: true } : { last_error: 'blocked on PC too' }) });
+    await db.updateSeries(series.id, { last_checked_at: at, ...(mode === 'cloud' ? { blocked_in_cloud: true } : { last_error: mode === 'pc' ? 'blocked on PC too' : 'blocked from the web app' }) });
     return;
   }
   if (result.kind === 'error') {
@@ -69,6 +76,8 @@ export type RunDeps = {
   http: PoliteFetch;
   apply: (series: SeriesRow, result: CheckResult) => Promise<void>;
   log?: (msg: string) => void;
+  /** Epoch ms after which no further series is started; the rest wait for the next run. */
+  deadline?: number;
 };
 
 // Sites run in parallel, series within a site in order (the polite fetch spaces requests anyway).
@@ -80,7 +89,7 @@ export async function runChecker(list: SeriesRow[], deps: RunDeps) {
       const adapter = deps.adapters[siteId];
       let streak = 0;
       for (const s of items) {
-        if (!adapter || streak >= BLOCK_LIMIT) { stats.skipped++; continue; }
+        if (!adapter || streak >= BLOCK_LIMIT || Date.now() >= (deps.deadline ?? Infinity)) { stats.skipped++; continue; }
         const result = await runCheck(adapter, s.base_url, s.slug, deps.http);
         streak = result.kind === 'blocked' ? streak + 1 : 0;
         if (result.kind === 'blocked') stats.blocked++;

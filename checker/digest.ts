@@ -17,6 +17,12 @@ async function main() {
   const sb = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
   const mailer = createMailer();
   if (!mailer) throw new Error('Set GMAIL_USER + GMAIL_APP_PASSWORD (or RESEND_API_KEY + RESEND_FROM)');
+  const testTo = process.env.TEST_EMAIL_TO;
+  if (testTo) {
+    await mailer.send({ to: testTo, subject: 'Chapter Tracker test email', text: 'Digest email delivery works.' });
+    console.log(`test email sent via ${mailer.provider}`);
+    return;
+  }
   const app = env('APP_URL');
   const now = new Date();
 

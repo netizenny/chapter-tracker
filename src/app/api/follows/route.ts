@@ -1,13 +1,14 @@
 import { adapters } from '@/lib/adapters';
-import { createPoliteFetch } from '@/lib/adapters/http';
+import { webHttp as http } from '@/lib/adapters/http';
 import { getUser, unauthorized } from '@/lib/auth';
 import { followSeries, type FollowInput } from '@/lib/follow';
 import { supabaseFollowDb } from '@/lib/follow-db';
 import { createRateLimiter } from '@/lib/rate-limit';
 import { createAdminClient } from '@/lib/supabase/admin';
 
-const http = createPoliteFetch({ minGapMs: 300 });
 const followLimiter = createRateLimiter({ limit: 15, windowMs: 60_000 });
+// Each follow can add a whole series to the shared catalog, so cap follow/unfollow churn too.
+const dailyFollowLimiter = createRateLimiter({ limit: 200, windowMs: 24 * 3600_000 });
 
 function parseInput(b: unknown): FollowInput | null {
   if (!b || typeof b !== 'object') return null;
@@ -21,7 +22,8 @@ function parseInput(b: unknown): FollowInput | null {
 export async function POST(req: Request) {
   const auth = await getUser();
   if (!auth) return unauthorized();
-  const limit = followLimiter.check(auth.user.id);
+  const burst = followLimiter.check(auth.user.id);
+  const limit = burst.ok ? dailyFollowLimiter.check(auth.user.id) : burst;
   if (!limit.ok) {
     return Response.json({ error: 'rate_limited' }, { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } });
   }

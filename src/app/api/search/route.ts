@@ -1,11 +1,9 @@
 import { adapters } from '@/lib/adapters';
-import { createPoliteFetch } from '@/lib/adapters/http';
+import { webHttp as http } from '@/lib/adapters/http';
 import { getUser, unauthorized } from '@/lib/auth';
 import { createRateLimiter } from '@/lib/rate-limit';
 import { parseQuery, searchAll } from '@/lib/search';
 
-// Search is interactive: shorter gap than the checker, still capped per host.
-const http = createPoliteFetch({ minGapMs: 300 });
 const searchLimiter = createRateLimiter({ limit: 20, windowMs: 60_000 });
 
 export async function GET(req: Request) {

@@ -1,0 +1,34 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+
+export const metadata: Metadata = { title: 'Privacy · Chapter Tracker' };
+
+export default function Privacy() {
+  return (
+    <article className="prose">
+      <h1>Privacy</h1>
+      <p>Chapter Tracker keeps a list of the series you follow and tells you about new chapters. It shows no ads and uses no analytics.</p>
+      <h2>What is stored</h2>
+      <ul>
+        <li>Your email address and a hashed password.</li>
+        <li>The series you follow, how far you have read, their status and your notes.</li>
+        <li>Your digest time, time zone, and a Discord or Slack webhook URL if you add one.</li>
+      </ul>
+      <p>Cookies are used only to keep you signed in.</p>
+      <h2>Who handles it</h2>
+      <ul>
+        <li>Supabase stores accounts and data. The web host serves the app and may log IP addresses.</li>
+        <li>GitHub Actions runs the update checks and digests. An email provider (Gmail or Resend) delivers the emails.</li>
+        <li>Cloudflare Turnstile may check that sign-ins come from a person.</li>
+        <li>Asura Scans and Chikari covers load directly from those sites, so they can see your IP address, as they do when you open a chapter.</li>
+      </ul>
+      <p>Your data is not sold or shared with anyone else.</p>
+      <h2>Your choices</h2>
+      <p>In <Link href="/settings">Settings</Link> you can export your library, turn off emails, or delete your account. Deleting it removes your account, follows, notes and settings from the live database straight away.</p>
+      <h2>Contact</h2>
+      <p>Open an issue on <a href="https://github.com/netizenny/chapter-tracker/issues">GitHub</a>. Issues are public, so leave out private details.</p>
+      <h2>Sources</h2>
+      <p>Series data and covers come from <a href="https://mangadex.org">MangaDex</a>, <a href="https://asurascans.com">Asura Scans</a> and <a href="https://chikari.moe">chikari.moe</a>. Chapters are read on those sites. Chapter Tracker is not affiliated with them.</p>
+    </article>
+  );
+}

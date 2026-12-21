@@ -97,3 +97,25 @@ test('series on a site with no adapter are skipped', async () => {
   expect(apply).not.toHaveBeenCalled();
   expect(stats.skipped).toBe(1);
 });
+
+test('a block seen by the web app does not park the series for everyone', async () => {
+  const s = seriesRow(); const db = fakeDb([s]);
+  await applyResult(db, s, { kind: 'blocked' }, 'web', WED);
+  expect(db.series[0]).toMatchObject({ blocked_in_cloud: false, last_error: 'blocked from the web app' });
+});
+
+test('least recently checked series go first, blocked ones last', async () => {
+  const at = (h: number) => new Date(WED.getTime() - h * 3600_000).toISOString();
+  const recent = seriesRow({ last_checked_at: at(1) }), old = seriesRow({ last_checked_at: at(9) }), never = seriesRow();
+  const blocked = seriesRow({ blocked_in_cloud: true });
+  const list = await selectSeriesToCheck(fakeDb([blocked, recent, old, never]), 'cloud', FIRST_RUN_OF_DAY);
+  expect(list.map((s) => s.id)).toEqual([never.id, old.id, recent.id, blocked.id]);
+});
+
+test('no series is started after the deadline', async () => {
+  const fetchSeries = vi.fn(async () => ({ title: 'T', coverUrl: null, chapters: [] }));
+  const adapters: Record<string, Adapter> = { asura: { siteId: 'asura', search: async () => [], fetchSeries } };
+  const stats = await runChecker([seriesRow()], { adapters, http: async () => '', apply: async () => {}, deadline: Date.now() - 1 });
+  expect(fetchSeries).not.toHaveBeenCalled();
+  expect(stats.skipped).toBe(1);
+});

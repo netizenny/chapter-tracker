@@ -1,8 +1,13 @@
 name: send-digests
 on:
   schedule:
-    - cron: '5 * * * *'
+    - cron: '37 * * * *'
   workflow_dispatch:
+    inputs:
+      send_test:
+        description: Only send a test email to ADMIN_ALERT_EMAIL
+        type: boolean
+        default: false
 concurrency: send-digests
 jobs:
   digest:
@@ -25,3 +30,4 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           RESEND_FROM: ${{ secrets.RESEND_FROM }}
           APP_URL: ${{ secrets.APP_URL }}
+          TEST_EMAIL_TO: ${{ inputs.send_test && secrets.ADMIN_ALERT_EMAIL || '' }}
