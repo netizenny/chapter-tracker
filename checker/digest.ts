@@ -4,6 +4,8 @@ import { Resend } from 'resend';
 import { digestItems, isDigestDue, renderDigest } from '../src/lib/digest';
 import type { Chapter, Series, UserSettings } from '../src/lib/types';
 
+const PAGE = 1000;
+
 const env = (k: string) => {
   const v = process.env[k];
   if (!v) throw new Error(`${k} must be set`);
@@ -16,13 +18,19 @@ async function main() {
   const from = env('RESEND_FROM'), app = env('APP_URL');
   const now = new Date();
 
-  const { data: settings, error } = await sb.from('user_settings').select('*').eq('email_enabled', true);
-  if (error) throw new Error(error.message);
+  const settings: UserSettings[] = [];
+  for (let fromIdx = 0; ; fromIdx += PAGE) {
+    const { data, error } = await sb.from('user_settings').select('*').eq('email_enabled', true).order('user_id').range(fromIdx, fromIdx + PAGE - 1);
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as UserSettings[];
+    settings.push(...page);
+    if (page.length < PAGE) break;
+  }
   const { data: sites } = await sb.from('sites').select('id, base_url');
   const baseUrls = Object.fromEntries((sites ?? []).map((s) => [s.id, s.base_url]));
   let sent = 0, empty = 0, failed = 0;
 
-  for (const s of (settings ?? []) as UserSettings[]) {
+  for (const s of settings) {
     if (!isDigestDue(s, now)) continue;
     try {
       const since = s.last_digest_at ?? new Date(now.getTime() - 24 * 3600_000).toISOString();
@@ -30,11 +38,19 @@ async function main() {
       if (fErr) throw new Error(fErr.message);
       const fl = (follows ?? []).map((f) => ({ created_at: f.created_at as string, series: f.series as unknown as Series }));
       const ids = fl.map((f) => f.series.id);
-      const { data: chapters, error: cErr } = ids.length
-        ? await sb.from('chapters').select('*').in('series_id', ids).eq('is_backfill', false).eq('removed', false).gt('discovered_at', since).order('discovered_at').limit(1000)
-        : { data: [], error: null };
-      if (cErr) throw new Error(cErr.message);
-      const items = digestItems(fl, (chapters ?? []) as Chapter[], since);
+      const chapters: Chapter[] = [];
+      if (ids.length) {
+        for (let fromIdx = 0; ; fromIdx += PAGE) {
+          const { data, error: cErr } = await sb.from('chapters').select('*')
+            .in('series_id', ids).eq('is_backfill', false).eq('removed', false).gt('discovered_at', since)
+            .order('discovered_at').order('id').range(fromIdx, fromIdx + PAGE - 1);
+          if (cErr) throw new Error(cErr.message);
+          const page = (data ?? []) as Chapter[];
+          chapters.push(...page);
+          if (page.length < PAGE) break;
+        }
+      }
+      const items = digestItems(fl, chapters, since);
       if (items.length) {
         const { data: u } = await sb.auth.admin.getUserById(s.user_id);
         const to = u.user?.email;

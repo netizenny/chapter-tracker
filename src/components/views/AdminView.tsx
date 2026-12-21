@@ -1,3 +1,4 @@
+import { ClearFlagButton } from '@/app/admin/ClearFlagButton';
 import { SiteRow } from '@/app/admin/SiteRow';
 import { ago, siteName } from '@/components/SeriesCard';
 import type { SeriesRow } from '@/lib/checker';
@@ -42,7 +43,7 @@ export function AdminView({ sites, failing, now }: { sites: Site[]; failing: Ser
                 {failing.map((s) => (
                   <tr key={s.id}>
                     <td>{s.title}<span className="sub">{siteName(s.site_id)} · {s.follower_count} following{s.last_error && ` · ${s.last_error}`}</span></td>
-                    <td><span className={`pill ${seriesStatus(s, now) === 'down' ? 'down' : ''}`}>{STATUS[seriesStatus(s, now)]}</span>{s.flagged && <> <span className="pill flag">Chapter removed</span></>}</td>
+                    <td><span className={`pill ${seriesStatus(s, now) === 'down' ? 'down' : ''}`}>{STATUS[seriesStatus(s, now)]}</span>{s.flagged && <> <span className="pill flag">Chapter removed</span><ClearFlagButton seriesId={s.id} /></>}</td>
                     <td className="faint num">{ago(s.last_success_at, now) ?? 'Never'}</td>
                   </tr>
                 ))}

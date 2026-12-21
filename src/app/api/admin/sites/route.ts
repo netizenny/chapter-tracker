@@ -10,6 +10,9 @@ export async function PATCH(req: Request) {
   if (!p) return Response.json({ error: 'need id and an https base_url and/or boolean enabled' }, { status: 400 });
   // RLS (is_admin) also guards this update.
   const { data, error } = await auth.supabase.from('sites').update(p.patch).eq('id', p.id).select().single();
-  if (error) return Response.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error('admin site update error:', error);
+    return Response.json({ error: 'internal error' }, { status: 500 });
+  }
   return Response.json(data);
 }

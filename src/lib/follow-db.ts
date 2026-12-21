@@ -20,6 +20,16 @@ export function supabaseFollowDb(user: SupabaseClient, admin: SupabaseClient): F
       if (error) throw new Error(error.message);
       return data as SeriesRow | null;
     },
+    async countFollows(userId) {
+      const { count, error } = await user.from('follows').select('*', { count: 'exact', head: true }).eq('user_id', userId);
+      if (error) throw new Error(error.message);
+      return count ?? 0;
+    },
+    async isFollowing(userId, seriesId) {
+      const { data, error } = await user.from('follows').select('series_id').eq('user_id', userId).eq('series_id', seriesId).maybeSingle();
+      if (error) throw new Error(error.message);
+      return Boolean(data);
+    },
     async createSeries(row) {
       // upsert: two users following the same new series at once must not collide on (site_id, slug)
       const { data, error } = await admin.from('series').upsert(row, { onConflict: 'site_id,slug' }).select('id').single();

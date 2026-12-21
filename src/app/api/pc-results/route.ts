@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import type { CheckResult } from '@/lib/check';
 import { applyResult, selectSeriesToCheck } from '@/lib/checker';
 import { getCheckerDb } from '@/lib/checker-db';
+import { isSafePublicHttpsUrl } from '@/lib/url';
 
 // PC fallback checker: the owner's PC lists Cloudflare-blocked series here and posts what it fetched.
 // It holds only PC_CHECKER_TOKEN, never the database service key.
@@ -23,7 +24,8 @@ function parseResult(r: unknown): CheckResult | null {
   if (x.kind === 'blocked') return { kind: 'blocked' };
   if (x.kind === 'error' && str(x.message)) return { kind: 'error', message: x.message as string };
   if (x.kind !== 'ok' || !str(x.title) || !strOrNull(x.coverUrl) || !Array.isArray(x.chapters) || x.chapters.length > 5000) return null;
-  const chaptersOk = x.chapters.every((c) => c && str(c.sourceChapterId) && str(c.label) && str(c.path) && c.path.startsWith('/') && strOrNull(c.publishedAt));
+  if (x.coverUrl !== null && !isSafePublicHttpsUrl(x.coverUrl as string)) return null;
+  const chaptersOk = x.chapters.every((c) => c && str(c.sourceChapterId) && str(c.label) && str(c.path) && c.path.startsWith('/') && !c.path.startsWith('//') && strOrNull(c.publishedAt));
   return chaptersOk ? (x as CheckResult) : null;
 }
 
@@ -41,6 +43,7 @@ export async function POST(req: Request) {
   const db = getCheckerDb();
   const series = await db.getSeries(body.seriesId);
   if (!series) return new Response('not found', { status: 404 });
+  if (!series.blocked_in_cloud) return new Response('series not blocked in cloud', { status: 409 });
   await applyResult(db, series, result, 'pc');
   return new Response(null, { status: 204 });
 }

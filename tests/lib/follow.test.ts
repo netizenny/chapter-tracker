@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
 import type { Adapter } from '@/lib/adapters';
 import { BlockedError } from '@/lib/adapters/http';
-import { FollowCapError, followSeries, type FollowDb } from '@/lib/follow';
+import { FOLLOW_CAP, FollowCapError, followSeries, type FollowDb } from '@/lib/follow';
 import { fakeDb } from '../helpers/fake-db';
 
 const NOW = new Date('2026-12-16T10:00:00Z');
@@ -10,13 +10,15 @@ const chapters = (n: number) => Array.from({ length: n }, (_, i) => ({ sourceCha
 const asura = (fetchSeries: Adapter['fetchSeries']): Record<string, Adapter> => ({ asura: { siteId: 'asura', search: async () => [], fetchSeries } });
 const okFetch = (n = 3) => vi.fn<Adapter['fetchSeries']>(async () => ({ title: 'Solo', coverUrl: 'https://c/x.webp', chapters: chapters(n) }));
 
-function setup(opts: { capped?: boolean; siteEnabled?: boolean } = {}) {
+function setup(opts: { capped?: boolean; siteEnabled?: boolean; followCount?: number } = {}) {
   const db = fakeDb();
   const follows: { userId: string; seriesId: string; pos: number | null }[] = [];
   const port: FollowDb = {
     checker: db,
     async getSite(id) { return id === 'asura' ? { id, name: 'Asura', base_url: 'https://asura.test', enabled: opts.siteEnabled ?? true } : null; },
     async findSeries(siteId, slug) { return db.series.find((s) => s.site_id === siteId && s.slug === slug) ?? null; },
+    async countFollows(userId) { return opts.followCount ?? follows.filter((f) => f.userId === userId).length; },
+    async isFollowing(userId, seriesId) { return follows.some((f) => f.userId === userId && f.seriesId === seriesId); },
     async createSeries(row) {
       const s = { ...row, id: crypto.randomUUID(), blocked_in_cloud: false, last_checked_at: null, last_success_at: null, last_new_chapter_at: null, last_error: null, flagged: false, base_url: 'https://asura.test', site_enabled: true, follower_count: 0 };
       db.series.push(s); return s;
@@ -68,6 +70,15 @@ test('cap reached maps to follow_cap_reached', async () => {
   const { port } = setup({ capped: true });
   const r = await followSeries(port, USER, { siteId: 'asura', slug: 'solo', type: 'manhwa' }, { adapters: asura(okFetch()), http: async () => '', now: NOW });
   expect(r).toEqual({ ok: false, status: 409, error: 'follow_cap_reached' });
+});
+
+test('user already at follow cap is rejected before fetching or creating series', async () => {
+  const { db, port } = setup({ followCount: FOLLOW_CAP });
+  const fetch = okFetch();
+  const r = await followSeries(port, USER, { siteId: 'asura', slug: 'new-series', type: 'manhwa' }, { adapters: asura(fetch), http: async () => '', now: NOW });
+  expect(r).toEqual({ ok: false, status: 409, error: 'follow_cap_reached' });
+  expect(fetch).not.toHaveBeenCalled();
+  expect(db.series).toHaveLength(0);
 });
 
 test('unknown or disabled site is 400', async () => {

@@ -1,6 +1,7 @@
 import type { Adapter, FetchedChapter } from './adapters';
 import { BlockedError, type PoliteFetch } from './adapters/http';
 import type { Chapter } from './types';
+import { sanitizeHttpsUrl } from './url';
 
 export type CheckResult =
   | { kind: 'ok'; title: string; coverUrl: string | null; chapters: FetchedChapter[] }
@@ -10,7 +11,7 @@ export type CheckResult =
 export async function runCheck(adapter: Adapter, baseUrl: string, slug: string, http: PoliteFetch): Promise<CheckResult> {
   try {
     const s = await adapter.fetchSeries(baseUrl, slug, http);
-    return { kind: 'ok', title: s.title, coverUrl: s.coverUrl, chapters: s.chapters };
+    return { kind: 'ok', title: s.title, coverUrl: sanitizeHttpsUrl(s.coverUrl), chapters: s.chapters };
   } catch (err) {
     if (err instanceof BlockedError) return { kind: 'blocked' };
     return { kind: 'error', message: err instanceof Error ? err.message : String(err) };

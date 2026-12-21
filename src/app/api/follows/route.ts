@@ -3,9 +3,11 @@ import { createPoliteFetch } from '@/lib/adapters/http';
 import { getUser, unauthorized } from '@/lib/auth';
 import { followSeries, type FollowInput } from '@/lib/follow';
 import { supabaseFollowDb } from '@/lib/follow-db';
+import { createRateLimiter } from '@/lib/rate-limit';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 const http = createPoliteFetch({ minGapMs: 300 });
+const followLimiter = createRateLimiter({ limit: 15, windowMs: 60_000 });
 
 function parseInput(b: unknown): FollowInput | null {
   if (!b || typeof b !== 'object') return null;
@@ -19,6 +21,10 @@ function parseInput(b: unknown): FollowInput | null {
 export async function POST(req: Request) {
   const auth = await getUser();
   if (!auth) return unauthorized();
+  const limit = followLimiter.check(auth.user.id);
+  if (!limit.ok) {
+    return Response.json({ error: 'rate_limited' }, { status: 429, headers: { 'Retry-After': String(limit.retryAfterSec) } });
+  }
   const input = parseInput(await req.json().catch(() => null));
   if (!input) return Response.json({ error: 'bad request' }, { status: 400 });
   const out = await followSeries(supabaseFollowDb(auth.supabase, createAdminClient()), auth.user.id, input, { adapters, http });
@@ -31,5 +37,9 @@ export async function DELETE(req: Request) {
   const body = await req.json().catch(() => null);
   if (typeof body?.seriesId !== 'string') return Response.json({ error: 'bad request' }, { status: 400 });
   const { error } = await auth.supabase.from('follows').delete().eq('user_id', auth.user.id).eq('series_id', body.seriesId);
-  return error ? Response.json({ error: error.message }, { status: 500 }) : new Response(null, { status: 204 });
+  if (error) {
+    console.error('unfollow error:', error);
+    return Response.json({ error: 'internal error' }, { status: 500 });
+  }
+  return new Response(null, { status: 204 });
 }

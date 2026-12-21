@@ -4,6 +4,8 @@ import { runCheck } from './check';
 import { applyResult, type CheckerDb, type SeriesRow } from './checker';
 import type { Series, Site } from './types';
 
+export const FOLLOW_CAP = 100;
+
 export class FollowCapError extends Error {
   constructor() { super('follow_cap_reached'); }
 }
@@ -12,6 +14,8 @@ export interface FollowDb {
   checker: CheckerDb;
   getSite(id: string): Promise<Site | null>;
   findSeries(siteId: string, slug: string): Promise<SeriesRow | null>;
+  countFollows(userId: string): Promise<number>;
+  isFollowing(userId: string, seriesId: string): Promise<boolean>;
   createSeries(row: Pick<Series, 'site_id' | 'slug' | 'title' | 'cover_url' | 'type'>): Promise<SeriesRow>;
   /** Throws FollowCapError when the DB cap trigger fires. Following twice is a no-op. */
   insertFollow(userId: string, seriesId: string, lastReadPosition: number | null): Promise<void>;
@@ -36,6 +40,13 @@ export async function followSeries(
   if (!site?.enabled || !adapter) return { ok: false, status: 400, error: 'unknown_site' };
 
   let series = await db.findSeries(site.id, input.slug);
+  // Check the follow cap before fetching or writing the shared catalog so a capped user
+  // cannot trigger outbound requests or populate unfollowed series/chapter rows.
+  const already = series ? await db.isFollowing(userId, series.id) : false;
+  if (!already && (await db.countFollows(userId)) >= FOLLOW_CAP) {
+    return { ok: false, status: 409, error: 'follow_cap_reached' };
+  }
+
   const stale = !series?.last_checked_at || now.getTime() - Date.parse(series.last_checked_at) > STALE_MS;
   if (!series || stale) {
     const result = await runCheck(adapter, site.base_url, input.slug, deps.http);

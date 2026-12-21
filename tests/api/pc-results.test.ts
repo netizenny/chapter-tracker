@@ -39,7 +39,16 @@ test('POST with valid token applies the result and returns 204', async () => {
 });
 
 test('POST with a malformed body is 400', async () => {
-  const s = seriesRow(); db.series.push(s);
+  const s = seriesRow({ blocked_in_cloud: true }); db.series.push(s);
   expect((await POST(req('POST', { seriesId: s.id, result: { kind: 'ok', chapters: 'nope' } }))).status).toBe(400);
+  expect((await POST(req('POST', { seriesId: s.id, result: { kind: 'ok', title: 'T', coverUrl: null, chapters: [{ sourceChapterId: 'a', label: 'A', path: '//evil.com/x', publishedAt: null }] } }))).status).toBe(400);
+  expect((await POST(req('POST', { seriesId: s.id, result: { kind: 'ok', title: 'T', coverUrl: 'http://x.com/a.jpg', chapters: [] } }))).status).toBe(400);
+  expect((await POST(req('POST', { seriesId: s.id, result: { kind: 'ok', title: 'T', coverUrl: 'https://127.0.0.1/a.jpg', chapters: [] } }))).status).toBe(400);
   expect((await POST(req('POST', { seriesId: 'missing', result: { kind: 'blocked' } }))).status).toBe(404);
+});
+
+test('POST rejects series that are not blocked in cloud', async () => {
+  const s = seriesRow({ blocked_in_cloud: false }); db.series.push(s);
+  const res = await POST(req('POST', { seriesId: s.id, result: { kind: 'ok', title: 'T', coverUrl: null, chapters: [] } }));
+  expect(res.status).toBe(409);
 });

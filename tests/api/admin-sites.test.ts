@@ -24,10 +24,16 @@ test('non-admin gets 403 and nothing is written', async () => {
   expect(updates).toHaveLength(0);
 });
 
-test('base_url must be https', async () => {
+test('base_url must be a public https url', async () => {
   isAdmin = true;
   expect((await PATCH(req({ id: 'asura', base_url: 'ftp://x' }))).status).toBe(400);
   expect((await PATCH(req({ id: 'asura', base_url: 'not a url' }))).status).toBe(400);
+  expect((await PATCH(req({ id: 'asura', base_url: 'https://localhost' }))).status).toBe(400);
+  expect((await PATCH(req({ id: 'asura', base_url: 'https://127.0.0.1' }))).status).toBe(400);
+  expect((await PATCH(req({ id: 'asura', base_url: 'https://169.254.169.254' }))).status).toBe(400);
+  expect((await PATCH(req({ id: 'asura', base_url: 'https://192.168.1.1' }))).status).toBe(400);
+  expect((await PATCH(req({ id: 'asura', base_url: 'https://10.0.0.1' }))).status).toBe(400);
+  expect((await PATCH(req({ id: 'asura', base_url: 'https://[::1]' }))).status).toBe(400);
   expect((await PATCH(req({ id: 'asura' }))).status).toBe(400);
 });
 

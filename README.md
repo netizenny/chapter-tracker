@@ -1,44 +1,110 @@
+<div align="center">
+
 # Chapter Tracker
 
-One list of the manhwa and novels you follow across sites: which have new chapters, how many you haven't read, and an optional daily email. Spec: `.plans/manhwa-novel-tracker-spec.md`. Plan: `.plans/manhwa-novel-tracker-plan.md`.
+**All your manhwa and novel updates, in one clean reading list.**
 
-## Sites
+Track new chapters across sites, see exactly how many you haven't read, pick up where you left off in one click, and get a single daily email when new chapters drop.
 
-| Site | Status |
+[![Live App](https://img.shields.io/badge/Live_App-Open_Chapter_Tracker-black?style=for-the-badge)](https://chapter-tracker.onrender.com)
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
+[![Supabase](https://img.shields.io/badge/Supabase-Postgres_%26_Auth-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+
+</div>
+
+---
+
+## What is Chapter Tracker?
+
+If you read manhwa or web novels across multiple sites, keeping track of which series updated — and which chapter you were actually on — gets messy fast. Too many open tabs, lost bookmarks, and endless checking for new releases.
+
+**Chapter Tracker** gives you one calm, uncluttered dashboard for everything you're reading. Follow a series once, and the app watches for new chapters automatically, tracks your unread count, and sends you a concise daily digest only when there's actually something new to read.
+
+---
+
+## Features
+
+| Feature | What it does |
 |---|---|
-| Asura Scans (`asurascans.com`) | Working (uses its JSON API) |
-| Reaper Scans | Disabled: `reaperscans.com` was unreachable in Dec 2026. Needs a working domain and an adapter. |
-| chikari.moe | Disabled: type and API not confirmed. Needs an adapter. |
+| **Unified Library** | See every series you follow in one list, sorted with unread updates up top and caught-up titles tucked cleanly underneath. |
+| **Accurate Unread Counts** | Counts real chapter entries — so `12.5`, side stories, and season resets are always tracked reliably. |
+| **One-Click Reading + Undo** | Click any chapter to jump straight to the source site and mark it (and everything before it) as read. Misclicked? Hit **Undo** from the toast. |
+| **Cross-Site Search** | Search supported sites at once, add new series in a click, and choose whether to start caught up or from the beginning. |
+| **Daily Email Digest** | Optional email summary delivered once a day at your chosen local time — and only sent when new chapters have come out. |
+| **Built-In Site Status** | Clear status badges let you know if a source is checking normally, temporarily down, using PC fallback, or had a chapter removed. |
+| **Clean & Mobile-Ready** | Dark, distraction-free interface designed to work smoothly on desktop and phone (installable as a web app). |
 
-A new site needs an adapter in `src/lib/adapters/` (see `asura.ts`). Then register it in `index.ts` and enable the site on the Admin page.
+---
 
-## Develop
+## Supported Sites
 
-```
+| Site | Status | Notes |
+|---|---|---|
+| **Asura Scans** (`asurascans.com`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Tracks free releases automatically |
+| **chikari.moe** (`chikari.moe`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Supports English manhwa & novel chapters |
+| **Reaper Scans** (`reaperscans.com`) | ![Planned](https://img.shields.io/badge/Planned-6b7280?style=flat-square) | Awaiting a working domain & adapter |
+
+---
+
+## How Readers Use It
+
+1. **Create an account** — Sign up with email and password and confirm with a 6-digit code.
+2. **Search & follow** — Find any manhwa or novel across supported sites and add it to your library.
+3. **Read & stay caught up** — Open your next unread chapter straight from the dashboard, or let the optional daily email tell you when something new arrives.
+
+> **Heads up:** The live demo runs on Render's free tier, so the very first visit after an idle period can take ~50 seconds to wake up.
+
+---
+
+<details>
+<summary><strong>For Developers & Self-Hosting</strong></summary>
+
+### Local Development
+
+```bash
 npm install
-npm test          # vitest; DB tests run on PGlite (in-memory Postgres)
+npm test          # Vitest; DB tests run on in-memory PGlite
+npm run lint
+npm run build
 npm run dev
 ```
 
-## Deploy
+### Architecture Overview
 
-1. **Supabase.** Create a project, then apply `supabase/migrations/*` in order (`supabase db push`, or paste them into the SQL editor).
-2. **Email + password sign-in.** In Supabase, open Authentication, then Sign In / Providers. Turn **Email** on, with "Confirm email" on and a minimum password length of 8. Under Emails, Templates, change "Confirm signup" and "Reset password" to show the 6-digit code `{{ .Token }}` instead of a link. Under URL Configuration, set the Site URL to `https://chapter-tracker.onrender.com`. Supabase's built-in email only reaches members of your Supabase org, about 2 an hour. For anyone else to get codes, set up custom SMTP with Resend: Authentication, Emails, SMTP Settings, using host `smtp.resend.com`, port `465`, user `resend` and your Resend API key as the password.
-3. **Make yourself admin.** Create your account on the site once, then run `insert into admins(user_id) select id from auth.users where email = '<you>';`
-4. **Render.** The web service `chapter-tracker` already exists at https://chapter-tracker.onrender.com. It is on the free plan, builds with `npm ci && npm run build` and starts with `npm start`. In its Environment tab, set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_URL=https://chapter-tracker.onrender.com`, and `PC_CHECKER_TOKEN`. The token is a random string of at least 32 characters, for example `openssl rand -hex 24`. Then redeploy: `NEXT_PUBLIC_*` values are baked in at build time. The free plan sleeps when idle, so the first visit after a quiet spell takes about 50 seconds.
-5. **GitHub Actions secrets.** Set `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `RESEND_FROM`, and `APP_URL`. Run both workflows once by hand (Actions, then Run workflow).
-   - On a **public** repo, GitHub turns scheduled workflows off after 60 days with no commits. Re-enable them in the Actions tab, or push something now and then.
-   - On a **private** repo, the hourly digest and 2-hourly check use part of the 2,000 free minutes a month. Check the usage after the first week.
-6. **Resend.** Verify a sending domain, then set `RESEND_FROM` to an address on it.
-7. **PC fallback (optional).** This is for sites that block GitHub's servers. Create `.env.pc` in the repo folder on your PC:
+- **Web App (`src/app/`, `src/components/`)**: Next.js App Router with Supabase Auth, Row Level Security (RLS), and `security_invoker` views (`dashboard`, `series_to_check`).
+- **Site Adapters (`src/lib/adapters/`)**: Modular adapters (`asura.ts`, `chikari.ts`) registered in `index.ts`. Polite per-host rate limiting and Cloudflare challenge detection live in `http.ts`.
+- **Cloud Checker (`checker/run.ts --mode=cloud`)**: Runs every 2 hours via GitHub Actions (`.github/workflows/check.yml`). Series blocked by Cloudflare automatically move to PC fallback and are retried daily (00:00–02:00 UTC).
+- **Daily Digest (`checker/digest.ts`)**: Runs hourly via GitHub Actions (`.github/workflows/digest.yml`) and sends emails through Resend at or after each user's configured local hour.
+- **PC Fallback (`checker/pc-task.ps1`)**: Optional Windows Scheduled Task that fetches cloud-blocked series from your PC using only `PC_CHECKER_TOKEN` (no database service key).
+
+### Deploying Your Own Instance
+
+1. **Supabase** — Create a project and apply `supabase/migrations/*` in order (`supabase db push` or via the SQL Editor).
+2. **Auth & SMTP** — In Supabase → Authentication → Sign In / Providers, enable **Email** with email confirmation and minimum password length 8. Update the "Confirm signup" and "Reset password" email templates to display `{{ .Token }}`. Set Site URL to your app URL. For delivering emails outside your Supabase org, configure Resend SMTP (`smtp.resend.com`, port `465`, user `resend`, API key as password).
+3. **Admin access** — Sign up once, then run:
+   ```sql
+   insert into admins(user_id) select id from auth.users where email = '<your-email>';
    ```
-   APP_URL=https://<your-app>
-   PC_CHECKER_TOKEN=<same token as Vercel>
+4. **Render** — Create a web service with build command `npm ci && npm run build` and start command `npm start`. Set environment variables:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+   - `APP_URL` (e.g. `https://chapter-tracker.onrender.com`)
+   - `PC_CHECKER_TOKEN` (random string ≥32 chars, e.g. `openssl rand -hex 24`)
+5. **GitHub Actions secrets** — Add `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `RESEND_FROM`, and `APP_URL`, then trigger both workflows once manually.
+   - Public repos pause scheduled workflows after 60 days without commits.
+   - Private repos count workflow runs against the monthly free Actions minutes quota.
+6. **Resend** — Verify your sending domain and set `RESEND_FROM` to an address on that domain.
+7. **PC fallback (optional)** — Create `.env.pc` in the repo root with `APP_URL` and `PC_CHECKER_TOKEN`, then run:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File checker/pc-task.ps1
    ```
-   Then run `powershell -ExecutionPolicy Bypass -File checker/pc-task.ps1` once. It checks blocked series every 2 hours while you are logged in.
 
-## How it works
+### Adding a New Site
 
-- `checker/run.ts --mode=cloud` runs every 2 hours. It fetches each followed series through its site adapter and stores new chapters. A Cloudflare block (403 or a challenge page) moves the series to the PC checker. The cloud checker retries blocked series on the first run of each UTC day.
-- The unread count is the number of chapter entries after the last one you read. Chapter numbers are never parsed. Chapters found on a series' first check are "backfill" and never go into an email.
-- `checker/digest.ts` runs hourly. It emails each user once per local day, at or after their chosen hour, and only when they have new chapters.
+1. Create an adapter in `src/lib/adapters/<site>.ts` implementing `search` and `fetchSeries` (see `asura.ts`).
+2. Register it in `src/lib/adapters/index.ts`.
+3. Enable the site on the **Admin** page (or via a SQL migration).
+
+</details>

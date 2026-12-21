@@ -7,6 +7,27 @@ import type { CheckResult } from '../src/lib/check';
 import { applyResult, runChecker, selectSeriesToCheck, type SeriesRow } from '../src/lib/checker';
 import { getCheckerDb } from '../src/lib/checker-db';
 
+const RETRY_DELAYS_MS = [2_000, 5_000];
+const PC_FETCH_TIMEOUT_MS = 90_000;
+
+async function fetchWithRetry(url: URL, init: RequestInit, attempts = 3): Promise<Response> {
+  let lastErr: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      const res = await fetch(url, { ...init, signal: AbortSignal.timeout(PC_FETCH_TIMEOUT_MS) });
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && i < attempts - 1) {
+        await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[i] ?? 5_000));
+        continue;
+      }
+      return res;
+    } catch (err) {
+      lastErr = err;
+      if (i < attempts - 1) await new Promise((r) => setTimeout(r, RETRY_DELAYS_MS[i] ?? 5_000));
+    }
+  }
+  throw lastErr;
+}
+
 async function main() {
   const mode = process.argv.includes('--mode=pc') ? 'pc' : process.argv.includes('--mode=cloud') ? 'cloud' : null;
   if (!mode) throw new Error('usage: tsx checker/run.ts --mode=cloud|pc');
@@ -25,11 +46,11 @@ async function main() {
   const app = process.env.APP_URL, token = process.env.PC_CHECKER_TOKEN;
   if (!app || !token) throw new Error('APP_URL and PC_CHECKER_TOKEN must be set in .env.pc');
   const headers = { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
-  const res = await fetch(new URL('/api/pc-results', app), { headers });
+  const res = await fetchWithRetry(new URL('/api/pc-results', app), { headers });
   if (!res.ok) throw new Error(`listing blocked series failed: HTTP ${res.status}`);
   const { series } = (await res.json()) as { series: SeriesRow[] };
   const post = async (s: SeriesRow, result: CheckResult) => {
-    const r = await fetch(new URL('/api/pc-results', app), { method: 'POST', headers, body: JSON.stringify({ seriesId: s.id, result }) });
+    const r = await fetchWithRetry(new URL('/api/pc-results', app), { method: 'POST', headers, body: JSON.stringify({ seriesId: s.id, result }) });
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
   };
   const stats = await runChecker(series, { adapters, http, log, apply: post });
