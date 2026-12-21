@@ -26,7 +26,10 @@ export async function searchAll(
         const results = (await Promise.race([deps.adapters[s.id].search(s.base_url, query, deps.http), timeout(deps.timeoutMs ?? 8000)]))
           .map((r) => ({ ...r, coverUrl: sanitizeHttpsUrl(r.coverUrl) }));
         return { siteId: s.id, siteName: s.name, ok: true, results };
-      } catch {
+      } catch (e) {
+        // Drop the query string: it holds what the user searched for.
+        const { message, cause } = e as Error & { cause?: { code?: string } };
+        console.error(`search ${s.id} failed:`, message.replace(/\?\S*/, ''), cause?.code ?? '');
         return { siteId: s.id, siteName: s.name, ok: false, error: 'unavailable' };
       }
     }),

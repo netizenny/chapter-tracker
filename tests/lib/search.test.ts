@@ -1,4 +1,4 @@
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import type { Adapter } from '@/lib/adapters';
 import { BlockedError } from '@/lib/adapters/http';
 import { parseQuery, searchAll } from '@/lib/search';
@@ -26,6 +26,16 @@ test('a blocked site is reported unavailable while others return results', async
     { siteId: 'a', siteName: 'a', ok: false, error: 'unavailable' },
     { siteId: 'b', siteName: 'b', ok: true, results: [{ slug: 's', title: 'Solo', coverUrl: null, type: 'manhwa' }] },
   ]);
+});
+
+test('logs why a site failed, without the search words', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await searchAll([site('a')], 'solo', {
+    http: async () => '',
+    adapters: { a: adapter(async () => { throw new BlockedError('https://a.test/api?q=solo', 403); }) },
+  });
+  expect(log).toHaveBeenCalledWith('search a failed:', 'blocked (403) https://a.test/api', '');
+  log.mockRestore();
 });
 
 test('a slow site times out as unavailable', async () => {

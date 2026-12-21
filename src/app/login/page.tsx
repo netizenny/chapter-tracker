@@ -136,6 +136,7 @@ export default function Login() {
           <label>
             6-digit code
             <input inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} required maxLength={7} />
+            <span className="faint" style={{ fontWeight: 400, fontSize: 12 }}>No email after a minute? Check your spam folder.</span>
           </label>
         )}
         {needsPassword && (
