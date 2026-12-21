@@ -42,3 +42,28 @@ test('disabled sites and sites without an adapter are left out', async () => {
   });
   expect(r.sites.map((s) => s.siteId)).toEqual(['a']);
 });
+
+test('sanitizes unsafe coverUrl values in search results', async () => {
+  const r = await searchAll([site('a')], 'solo', {
+    http: async () => '',
+    adapters: {
+      a: adapter(async () => [
+        { slug: 'ok', title: 'OK', coverUrl: 'https://cdn.example.com/1.jpg', type: 'manhwa' },
+        { slug: 'http', title: 'HTTP', coverUrl: 'http://cdn.example.com/2.jpg', type: 'manhwa' },
+        { slug: 'js', title: 'JS', coverUrl: 'javascript:alert(1)', type: 'manhwa' },
+        { slug: 'priv', title: 'Priv', coverUrl: 'https://127.0.0.1/3.jpg', type: 'manhwa' },
+      ]),
+    },
+  });
+  expect(r.sites[0]).toEqual({
+    siteId: 'a',
+    siteName: 'a',
+    ok: true,
+    results: [
+      { slug: 'ok', title: 'OK', coverUrl: 'https://cdn.example.com/1.jpg', type: 'manhwa' },
+      { slug: 'http', title: 'HTTP', coverUrl: null, type: 'manhwa' },
+      { slug: 'js', title: 'JS', coverUrl: null, type: 'manhwa' },
+      { slug: 'priv', title: 'Priv', coverUrl: null, type: 'manhwa' },
+    ],
+  });
+});

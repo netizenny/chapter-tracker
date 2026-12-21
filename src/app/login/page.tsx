@@ -67,16 +67,13 @@ export default function Login() {
       if (step === 'signup') {
         const bad = checkCredentials(em, password);
         if (bad) return bad;
-        if (inviteRequired) {
-          const inv = await fetch('/api/invite', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ code: inviteCode }),
-          });
-          if (!inv.ok) return 'Invalid invite code.';
-        }
-        const { error } = await auth().signUp({ email: em, password, options: { emailRedirectTo: `${location.origin}/auth/confirm` } });
-        if (error) return error.message;
+        const res = await fetch('/api/signup', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email: em, password, code: inviteCode }),
+        });
+        const body = await res.json().catch(() => null);
+        if (!res.ok) return body?.error ?? 'Could not create account.';
         return go('confirm', `We sent an email to ${em}. Click its link (or enter its 6-digit code here). Already have an account? Use "Back" and sign in instead.`);
       }
       if (step === 'confirm') {

@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { getUser } from '@/lib/auth';
 import type { SaveResult } from '@/components/SettingsForm';
 import type { UserSettings } from '@/lib/types';
-import { isSafePublicHttpsUrl } from '@/lib/url';
+import { isSafeWebhookUrl } from '@/lib/url';
 import { SettingsView } from '@/components/views/SettingsView';
 
 async function save(form: FormData): Promise<SaveResult> {
@@ -20,7 +20,7 @@ async function save(form: FormData): Promise<SaveResult> {
   if (!Number.isInteger(hour) || hour < 0 || hour > 23) return { ok: false, error: 'Pick a valid hour (0–23).' };
   if (!Intl.supportedValuesOf('timeZone').includes(timezone) && timezone !== 'UTC') return { ok: false, error: 'Pick a valid time zone.' };
   if (!Number.isInteger(day) || day < 0 || day > 6) return { ok: false, error: 'Pick a valid day of week.' };
-  if (rawWebhook && !isSafePublicHttpsUrl(rawWebhook)) return { ok: false, error: 'Webhook URL must be a public https:// URL.' };
+  if (rawWebhook && !isSafeWebhookUrl(rawWebhook)) return { ok: false, error: 'Webhook URL must be a Discord or Slack webhook URL.' };
 
   const { data: cur } = await auth.supabase.from('user_settings').select('last_digest_at').eq('user_id', auth.user.id).maybeSingle();
   // First time on: start counting from now, not from when the user first followed things.

@@ -85,7 +85,7 @@ export function SettingsForm({
         )}
       </div>
       <label>
-        Discord / Webhook URL <span className="faint" style={{ fontWeight: 400 }}>(optional)</span>
+        Discord / Slack webhook URL <span className="faint" style={{ fontWeight: 400 }}>(optional)</span>
         <input
           type="url"
           name="webhook_url"

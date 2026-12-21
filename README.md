@@ -78,8 +78,8 @@ npm run dev
 
 - **Web App (`src/app/`, `src/components/`)**: Next.js App Router with Supabase Auth, Row Level Security (RLS), and `security_invoker` views (`dashboard`, `series_to_check`).
 - **Site Adapters (`src/lib/adapters/`)**: Modular adapters (`asura.ts`, `chikari.ts`, `mangadex.ts`) registered in `index.ts`, plus URL auto-detection in `parse-url.ts`. Polite per-host rate limiting and Cloudflare challenge detection live in `http.ts`.
-- **Cloud Checker (`checker/run.ts --mode=cloud`)**: Runs every 2 hours via GitHub Actions (`.github/workflows/check.yml`). Supports optional `ADMIN_ALERT_EMAIL` failure alerts via Resend when a site fails repeatedly with zero successes.
-- **Digest & Webhooks (`checker/digest.ts`)**: Runs hourly via GitHub Actions (`.github/workflows/digest.yml`). Sends daily or weekly emails via Resend and optional Discord-compatible webhook notifications.
+- **Cloud Checker (`checker/run.ts --mode=cloud`)**: Runs every 2 hours via GitHub Actions (`.github/workflows/check.yml`). Supports optional `ADMIN_ALERT_EMAIL` failure alerts via Gmail SMTP or Resend when a site fails repeatedly with zero successes.
+- **Digest & Webhooks (`checker/digest.ts`)**: Runs hourly via GitHub Actions (`.github/workflows/digest.yml`). Sends daily or weekly emails via Gmail SMTP or Resend and optional Discord/Slack webhook notifications.
 - **PC Fallback (`checker/pc-task.ps1`)**: Optional Windows Scheduled Task that fetches cloud-blocked series from your PC using only `PC_CHECKER_TOKEN` (no database service key).
 
 ### Deploying Your Own Instance
@@ -96,10 +96,11 @@ npm run dev
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `APP_URL` (e.g. `https://chapter-tracker.onrender.com`)
    - `PC_CHECKER_TOKEN` (random string ≥32 chars, e.g. `openssl rand -hex 24`)
-   - `INVITE_CODE` *(optional)* — require an invite code to sign up on `/login`
+   - `INVITE_CODE` *(optional)* — require an invite code to sign up on `/login` (checked server-side in `POST /api/signup` with rate limiting). For strict invite-only access, also enforce it at the Supabase layer (e.g. a Supabase Before User Created Auth Hook), since Supabase's anon key is public.
 5. **GitHub Actions secrets** — Add `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `APP_URL`, and optional `ADMIN_ALERT_EMAIL`, plus either:
    - **Gmail SMTP (free, no domain needed):** `GMAIL_USER`, `GMAIL_APP_PASSWORD` (Google App Password with 2-Step Verification), and optional `MAIL_FROM`.
    - **Resend (optional alternative):** `RESEND_API_KEY` and `RESEND_FROM` (requires a verified domain to email other accounts).
+   - For public multi-user deployments, prefer a dedicated sending account or verified Resend domain over a personal Gmail account to avoid exposing your personal address and hitting Gmail's ~500/day sending limit.
 6. **Email auth (Supabase SMTP)** — For sending signup confirmation codes to other users, configure custom SMTP in Supabase using either Gmail (`smtp.gmail.com`, port `465`, user = your Gmail, password = your App Password) or Resend (`smtp.resend.com`, port `465`, user `resend`, password = your Resend API key).
 7. **PC fallback (optional)** — Create `.env.pc` in the repo root with `APP_URL` and `PC_CHECKER_TOKEN`, then run:
    ```powershell

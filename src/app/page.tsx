@@ -9,7 +9,10 @@ export default async function Dashboard({ searchParams }: PageProps<'/'>) {
   const type = (await searchParams).type;
   // All rows, filtered in the view, so the per-type counts always match the lists.
   const { data, error } = await auth.supabase.from('dashboard').select('*');
-  if (error) return <p className="error">Could not load your list: {error.message}</p>;
+  if (error) {
+    console.error('dashboard load error:', error);
+    return <p className="error">Could not load your list. Try refreshing the page.</p>;
+  }
   const current = type === 'manhwa' || type === 'novel' ? type : 'all';
   return <LibraryView rows={data as DashboardRow[]} current={current} now={new Date()} />;
 }

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { isSafePublicHttpsUrl, sanitizeHttpsUrl } from '@/lib/url';
+import { isSafePublicHttpsUrl, isSafeWebhookUrl, sanitizeHttpsUrl } from '@/lib/url';
 
 test('allows normal public https URLs', () => {
   expect(isSafePublicHttpsUrl('https://asurascans.com')).toBe(true);
@@ -48,4 +48,26 @@ test('sanitizeHttpsUrl returns URL when safe and null otherwise', () => {
   expect(sanitizeHttpsUrl('https://127.0.0.1/a.jpg')).toBeNull();
   expect(sanitizeHttpsUrl(null)).toBeNull();
   expect(sanitizeHttpsUrl(undefined)).toBeNull();
+});
+
+test('isSafeWebhookUrl allows only Discord and Slack HTTPS webhooks', () => {
+  for (const url of [
+    'https://discord.com/api/webhooks/123/abc',
+    'https://discordapp.com/api/webhooks/123/abc',
+    'https://ptb.discord.com/api/webhooks/123/abc',
+    'https://canary.discord.com/api/webhooks/123/abc',
+    'https://hooks.slack.com/services/T000/B000/XXXX',
+  ]) {
+    expect(isSafeWebhookUrl(url), url).toBe(true);
+  }
+  for (const url of [
+    'https://example.com/webhook',
+    'https://127.0.0.1.nip.io/api/webhooks/1/a',
+    'https://discord.com/other',
+    'https://hooks.slack.com/other',
+    'http://discord.com/api/webhooks/123/abc',
+    'http://hooks.slack.com/services/T000/B000/XXXX',
+  ]) {
+    expect(isSafeWebhookUrl(url), url).toBe(false);
+  }
 });

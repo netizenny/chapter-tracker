@@ -52,3 +52,27 @@ export function isSafePublicHttpsUrl(raw: string): boolean {
 export function sanitizeHttpsUrl(raw: string | null | undefined): string | null {
   return typeof raw === 'string' && isSafePublicHttpsUrl(raw) ? raw : null;
 }
+
+const DISCORD_WEBHOOK_HOSTS = new Set([
+  'discord.com',
+  'discordapp.com',
+  'ptb.discord.com',
+  'canary.discord.com',
+]);
+
+/**
+ * Returns true only for Discord or Slack HTTPS webhook URLs that also pass
+ * public HTTPS validation.
+ */
+export function isSafeWebhookUrl(raw: string): boolean {
+  if (!isSafePublicHttpsUrl(raw)) return false;
+  const u = new URL(raw);
+  const host = u.hostname.toLowerCase();
+  if (DISCORD_WEBHOOK_HOSTS.has(host) && u.pathname.startsWith('/api/webhooks/')) {
+    return true;
+  }
+  if (host === 'hooks.slack.com' && u.pathname.startsWith('/services/')) {
+    return true;
+  }
+  return false;
+}

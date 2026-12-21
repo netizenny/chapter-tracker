@@ -118,3 +118,41 @@ test('follows status, muted, and notes update; user_settings supports weekly and
   const settings = await asUser(A, () => db.query('select digest_frequency, digest_day, webhook_url from user_settings where user_id = $1', [A]));
   expect(settings.rows).toEqual([{ digest_frequency: 'weekly', digest_day: 5, webhook_url: 'https://discord.com/api/webhooks/1/a' }]);
 });
+
+test('authenticated users cannot forge or reset server-managed user_settings fields', async () => {
+  const forgedToken = '11111111-1111-1111-1111-111111111111';
+  const oldDate = '2020-01-01T00:00:00.000Z';
+  const before = Date.now();
+  await asUser(A, () =>
+    db.query(
+      `insert into user_settings(user_id, email_enabled, last_digest_at, unsubscribe_token) values ($1, true, $2, $3)`,
+      [A, oldDate, forgedToken],
+    ),
+  );
+  const { rows: [inserted] } = await db.query<{ last_digest_at: string; unsubscribe_token: string }>(
+    `select last_digest_at, unsubscribe_token from user_settings where user_id = $1`,
+    [A],
+  );
+  expect(inserted.unsubscribe_token).not.toBe(forgedToken);
+  expect(new Date(inserted.last_digest_at).getTime()).toBeGreaterThanOrEqual(before - 5000);
+
+  await asUser(A, () =>
+    db.query(
+      `update user_settings set last_digest_at = null, unsubscribe_token = $2 where user_id = $1`,
+      [A, forgedToken],
+    ),
+  );
+  const { rows: [afterUserUpdate] } = await db.query<{ last_digest_at: string; unsubscribe_token: string }>(
+    `select last_digest_at, unsubscribe_token from user_settings where user_id = $1`,
+    [A],
+  );
+  expect(afterUserUpdate.unsubscribe_token).toBe(inserted.unsubscribe_token);
+  expect(afterUserUpdate.last_digest_at).toEqual(inserted.last_digest_at);
+
+  await db.query(`update user_settings set last_digest_at = $2 where user_id = $1`, [A, oldDate]);
+  const { rows: [afterServiceUpdate] } = await db.query<{ last_digest_at: string }>(
+    `select last_digest_at from user_settings where user_id = $1`,
+    [A],
+  );
+  expect(new Date(afterServiceUpdate.last_digest_at).toISOString()).toBe(oldDate);
+});

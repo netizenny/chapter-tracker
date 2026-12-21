@@ -1,6 +1,7 @@
 import type { Adapter, SearchResult } from './adapters';
 import type { PoliteFetch } from './adapters/http';
 import type { Site } from './types';
+import { sanitizeHttpsUrl } from './url';
 
 export type SiteSearch =
   | { siteId: string; siteName: string; ok: true; results: SearchResult[] }
@@ -22,7 +23,8 @@ export async function searchAll(
   const out = await Promise.all(
     usable.map(async (s): Promise<SiteSearch> => {
       try {
-        const results = await Promise.race([deps.adapters[s.id].search(s.base_url, query, deps.http), timeout(deps.timeoutMs ?? 8000)]);
+        const results = (await Promise.race([deps.adapters[s.id].search(s.base_url, query, deps.http), timeout(deps.timeoutMs ?? 8000)]))
+          .map((r) => ({ ...r, coverUrl: sanitizeHttpsUrl(r.coverUrl) }));
         return { siteId: s.id, siteName: s.name, ok: true, results };
       } catch {
         return { siteId: s.id, siteName: s.name, ok: false, error: 'unavailable' };

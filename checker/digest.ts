@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { digestItems, isDigestDue, renderDigest, renderWebhookText } from '../src/lib/digest';
 import { createMailer } from '../src/lib/mailer';
 import type { Chapter, Series, UserSettings } from '../src/lib/types';
-import { isSafePublicHttpsUrl } from '../src/lib/url';
+import { isSafeWebhookUrl } from '../src/lib/url';
 
 const PAGE = 1000;
 
@@ -68,10 +68,11 @@ async function main() {
           to, subject, html, text,
           headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
         });
-        if (s.webhook_url && isSafePublicHttpsUrl(s.webhook_url)) {
+        if (s.webhook_url && isSafeWebhookUrl(s.webhook_url)) {
           try {
             const wh = await fetch(s.webhook_url, {
               method: 'POST',
+              redirect: 'error',
               headers: { 'content-type': 'application/json' },
               body: JSON.stringify({ content: renderWebhookText(items, baseUrls) }),
               signal: AbortSignal.timeout(10_000),
