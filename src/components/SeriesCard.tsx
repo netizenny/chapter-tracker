@@ -2,8 +2,10 @@ import Link from 'next/link';
 import { chapterUrl } from '@/lib/adapters';
 import { seriesStatus, type DashboardRow } from '@/lib/dashboard';
 import { ChapterLink } from './ChapterLink';
+import { CoverImage } from './CoverImage';
 
-const SITE = { asura: 'Asura Scans', reaper: 'Reaper Scans', chikari: 'Chikari' } as Record<string, string>;
+const SITE = { asura: 'Asura Scans', reaper: 'Reaper Scans', chikari: 'Chikari', mangadex: 'MangaDex' } as Record<string, string>;
+const STATUS_LABEL = { on_hold: 'On hold', completed: 'Completed', dropped: 'Dropped' } as Record<string, string>;
 export const siteName = (id: string) => SITE[id] ?? id;
 const RUN_MAX = 24;
 
@@ -23,6 +25,8 @@ export function StatusPills({ row, now }: { row: DashboardRow; now: Date }) {
       {status === 'down' && <span className="pill down" title="No successful check in 24 hours">Source down</span>}
       {status === 'pc' && <span className="pill" title="The site blocks the cloud checker; your PC checks it">Checked by PC</span>}
       {row.flagged && <span className="pill flag" title="A chapter disappeared from the source">Chapter removed</span>}
+      {row.muted && <span className="pill" title="Muted from daily digest emails">Muted</span>}
+      {row.status && row.status !== 'reading' && <span className="pill">{STATUS_LABEL[row.status] ?? row.status}</span>}
     </>
   );
 }
@@ -32,7 +36,7 @@ export function SeriesCard({ row, now }: { row: DashboardRow; now: Date }) {
   const ticks = Math.min(row.unread, RUN_MAX);
   return (
     <div className="item">
-      {row.cover_url ? <img className="cover" src={row.cover_url} alt="" loading="lazy" /> : <div className="cover" />}
+      <CoverImage src={row.cover_url} lazy />
       <div className="body">
         <Link href={`/series/${row.series_id}`} className="title">{row.title}</Link>
         <div className="meta">
@@ -61,7 +65,7 @@ export const shortLabel = (label: string | null) => (label ?? 'next').replace(/^
 export function ShelfItem({ row, now }: { row: DashboardRow; now: Date }) {
   return (
     <div className="item">
-      {row.cover_url ? <img className="cover" src={row.cover_url} alt="" loading="lazy" /> : <div className="cover" />}
+      <CoverImage src={row.cover_url} lazy />
       <div className="body">
         <Link href={`/series/${row.series_id}`} className="title">{row.title}</Link>
         <div className="meta">

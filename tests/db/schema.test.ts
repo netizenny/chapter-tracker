@@ -25,10 +25,10 @@ async function makeSeries(n: number): Promise<string[]> {
   return res.rows.map((r) => r.id);
 }
 
-test('seeds the three launch sites, asura and chikari enabled', async () => {
+test('seeds launch sites including mangadex, asura and chikari enabled', async () => {
   const { rows } = await db.query<{ id: string; enabled: boolean }>('select id, enabled from sites order by id');
   expect(rows).toEqual([
-    { id: 'asura', enabled: true }, { id: 'chikari', enabled: true }, { id: 'reaper', enabled: false },
+    { id: 'asura', enabled: true }, { id: 'chikari', enabled: true }, { id: 'mangadex', enabled: true }, { id: 'reaper', enabled: false },
   ]);
 });
 
@@ -103,6 +103,18 @@ test('dashboard view: caught up has zero unread and no next chapter', async () =
   const [s] = await makeSeries(1);
   await db.query(`insert into chapters(series_id, source_chapter_id, label, path, position) values ($1,'a','Ch 1','/1',0)`, [s]);
   await db.query('insert into follows(user_id, series_id, last_read_position) values ($1, $2, 0)', [A, s]);
-  const rows = await asUser(A, async () => (await db.query('select unread, next_position from dashboard')).rows);
-  expect(rows).toEqual([{ unread: 0, next_position: null }]);
+  const rows = await asUser(A, async () => (await db.query('select unread, next_position, status, muted, notes from dashboard')).rows);
+  expect(rows).toEqual([{ unread: 0, next_position: null, status: 'reading', muted: false, notes: '' }]);
+});
+
+test('follows status, muted, and notes update; user_settings supports weekly and webhook', async () => {
+  const [s] = await makeSeries(1);
+  await db.query('insert into follows(user_id, series_id) values ($1, $2)', [A, s]);
+  await asUser(A, () => db.query(`update follows set status = 'on_hold', muted = true, notes = 'paused at arc 2' where series_id = $1`, [s]));
+  const { rows } = await asUser(A, () => db.query('select status, muted, notes from follows where series_id = $1', [s]));
+  expect(rows).toEqual([{ status: 'on_hold', muted: true, notes: 'paused at arc 2' }]);
+
+  await asUser(A, () => db.query(`insert into user_settings(user_id, digest_frequency, digest_day, webhook_url) values ($1, 'weekly', 5, 'https://discord.com/api/webhooks/1/a')`, [A]));
+  const settings = await asUser(A, () => db.query('select digest_frequency, digest_day, webhook_url from user_settings where user_id = $1', [A]));
+  expect(settings.rows).toEqual([{ digest_frequency: 'weekly', digest_day: 5, webhook_url: 'https://discord.com/api/webhooks/1/a' }]);
 });

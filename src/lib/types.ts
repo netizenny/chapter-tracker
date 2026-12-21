@@ -30,11 +30,16 @@ export type Chapter = {
   removed: boolean;
 };
 
+export type FollowStatus = 'reading' | 'on_hold' | 'completed' | 'dropped';
+
 export type Follow = {
   user_id: string;
   series_id: string;
   last_read_position: number | null;
   previous_read_position: number | null;
+  status?: FollowStatus;
+  muted?: boolean;
+  notes?: string;
   created_at: string;
 };
 
@@ -43,6 +48,9 @@ export type UserSettings = {
   email_enabled: boolean;
   digest_hour: number;
   timezone: string;
+  digest_frequency?: 'daily' | 'weekly';
+  digest_day?: number;
+  webhook_url?: string | null;
   last_digest_at: string | null;
   unsubscribe_token: string;
 };

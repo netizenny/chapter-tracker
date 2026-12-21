@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { SeriesCard, ShelfItem } from '@/components/SeriesCard';
+import { LibraryBrowser } from '@/components/LibraryBrowser';
 import { groupDashboard, type DashboardRow } from '@/lib/dashboard';
 
 const TYPES = [['all', 'All'], ['manhwa', 'Manhwa'], ['novel', 'Novels']] as const;
@@ -9,7 +9,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString
 
 export function LibraryView({ rows, current, now }: { rows: DashboardRow[]; current: Type; now: Date }) {
   const shown = current === 'all' ? rows : rows.filter((r) => r.type === current);
-  const { fresh, caughtUp } = groupDashboard(shown);
+  const { fresh } = groupDashboard(shown);
   const unread = fresh.reduce((n, r) => n + r.unread, 0);
   const finding = rows.length === 0 ? 'Follow a series and its new chapters show up here.'
     : fresh.length === 0 ? `You're caught up on ${plural(shown.length, 'series', 'series')}.`
@@ -27,7 +27,7 @@ export function LibraryView({ rows, current, now }: { rows: DashboardRow[]; curr
 
       {rows.length === 0 ? (
         <div className="panel empty">
-          <p>Nothing followed yet. Search Asura Scans by title to add your first series.</p>
+          <p>Nothing followed yet. Search by title or paste a link from Asura Scans, Chikari, or MangaDex.</p>
           <Link href="/search" className="btn primary">Add a series</Link>
         </div>
       ) : (
@@ -40,20 +40,7 @@ export function LibraryView({ rows, current, now }: { rows: DashboardRow[]; curr
               </Link>
             ))}
           </nav>
-
-          <section>
-            <div className="section-head"><h2>New chapters</h2><span className="count num">{plural(fresh.length, 'series', 'series')}</span></div>
-            {fresh.length === 0
-              ? <div className="panel empty"><p>No new chapters{current === 'all' ? '' : ` in ${current === 'novel' ? 'novels' : 'manhwa'}`}. The checker looks every 2 hours.</p></div>
-              : <ul className="panel list">{fresh.map((r) => <li key={r.series_id}><SeriesCard row={r} now={now} /></li>)}</ul>}
-          </section>
-
-          {caughtUp.length > 0 && (
-            <section className="section">
-              <div className="section-head"><h2>Caught up</h2><span className="count num">{plural(caughtUp.length, 'series', 'series')}</span></div>
-              <div className="shelf">{caughtUp.map((r) => <ShelfItem key={r.series_id} row={r} now={now} />)}</div>
-            </section>
-          )}
+          <LibraryBrowser rows={shown} current={current} nowIso={now.toISOString()} />
         </>
       )}
     </>

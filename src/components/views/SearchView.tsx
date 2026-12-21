@@ -1,22 +1,37 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CoverImage } from '@/components/CoverImage';
+import { siteName } from '@/components/SeriesCard';
+import { parseSeriesUrl } from '@/lib/adapters/parse-url';
 import type { SiteSearch } from '@/lib/search';
 
 type Result = Extract<SiteSearch, { ok: true }>['results'][number];
 
-export function SearchView({ initialQuery = '', initialSites = null }: { initialQuery?: string; initialSites?: SiteSearch[] | null }) {
+export function SearchView({
+  initialQuery = '',
+  initialSites = null,
+  initialFollowed = {},
+}: {
+  initialQuery?: string;
+  initialSites?: SiteSearch[] | null;
+  initialFollowed?: Record<string, string>;
+}) {
   const [q, setQ] = useState(initialQuery);
   const [sites, setSites] = useState<SiteSearch[] | null>(initialSites);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Record<string, string>>({});
+  const [followed, setFollowed] = useState<Record<string, string>>(initialFollowed);
   const [startAt, setStartAt] = useState<'latest' | 'beginning'>('latest');
 
-  // Search as you type: wait for a pause, and drop replies to older queries.
+  const parsedUrl = useMemo(() => parseSeriesUrl(q), [q]);
+
+  // Search as you type (unless the user pasted a direct series URL).
   const skipFirst = useRef(initialSites !== null);
   useEffect(() => {
     if (skipFirst.current) { skipFirst.current = false; return; }
     const query = q.trim();
-    if (!query) return; // cleared in onChange
+    if (!query || parsedUrl) return;
     const ctrl = new AbortController();
     const timer = setTimeout(async () => {
       setBusy(true);
@@ -32,32 +47,53 @@ export function SearchView({ initialQuery = '', initialSites = null }: { initial
       }
     }, 300);
     return () => { clearTimeout(timer); ctrl.abort(); };
-  }, [q]);
+  }, [q, parsedUrl]);
 
-  async function follow(siteId: string, r: Result) {
-    const key = `${siteId}/${r.slug}`;
+  async function followBy(siteId: string, slug: string, type: 'manhwa' | 'novel') {
+    const key = `${siteId}/${slug}`;
     setMsg((m) => ({ ...m, [key]: 'Adding…' }));
     const res = await fetch('/api/follows', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ siteId, slug: r.slug, type: r.type, startAt }),
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ siteId, slug, type, startAt }),
     });
-    const text = res.ok ? 'Added'
-      : res.status === 409 ? 'You already follow 100 series (the limit).'
+    const body = await res.json().catch(() => null);
+    if (res.ok && body?.seriesId) {
+      setFollowed((f) => ({ ...f, [key]: body.seriesId }));
+      setMsg((m) => ({ ...m, [key]: 'Added' }));
+      return;
+    }
+    const text = res.status === 409 ? 'You already follow 100 series (the limit).'
+      : res.status === 429 ? 'Too many requests, wait a moment.'
       : res.status === 502 ? 'Site unavailable, try later.'
       : 'Could not add.';
     setMsg((m) => ({ ...m, [key]: text }));
   }
+
+  const follow = (siteId: string, r: Result) => followBy(siteId, r.slug, r.type);
 
   return (
     <>
       <div className="title-row">
         <div>
           <h1>Add series</h1>
-          <p>Search the enabled sites by title. Following adds the series to your library.</p>
+          <p>Search enabled sites by title, or paste a series link directly.</p>
         </div>
       </div>
       <form onSubmit={(e) => e.preventDefault()} className="searchbar" role="search">
-        <input aria-label="Series title" placeholder="Series title" value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value.trim()) { setSites(null); setMsg({}); setBusy(false); } }} maxLength={100} autoFocus />
+        <input
+          aria-label="Series title or URL"
+          placeholder="Series title or URL (Asura, Chikari, MangaDex)"
+          value={q}
+          onChange={(e) => {
+            const val = e.target.value;
+            setQ(val);
+            if (!val.trim()) { setSites(null); setMsg({}); setBusy(false); }
+            else if (parseSeriesUrl(val)) { setBusy(false); }
+          }}
+          maxLength={300}
+          autoFocus
+        />
         {busy && <span className="count" role="status">Searching…</span>}
       </form>
       <div className="search-options">
@@ -67,9 +103,34 @@ export function SearchView({ initialQuery = '', initialSites = null }: { initial
           <label><input type="radio" name="startAt" value="beginning" checked={startAt === 'beginning'} onChange={() => setStartAt('beginning')} /><span>From chapter 1</span></label>
         </div>
       </div>
+
+      {parsedUrl && (() => {
+        const key = `${parsedUrl.siteId}/${parsedUrl.slug}`;
+        const existingId = followed[key];
+        const state = msg[key];
+        return (
+          <section className="section">
+            <div className="panel empty">
+              <div>
+                <strong>Detected {siteName(parsedUrl.siteId)} link</strong>
+                <p className="faint" style={{ marginTop: 2 }}>{parsedUrl.slug}</p>
+                {state && <span className="status-text" role="status">{state}</span>}
+              </div>
+              {existingId ? (
+                <Link href={`/series/${existingId}`} className="btn">Open series</Link>
+              ) : (
+                <button className="primary" onClick={() => followBy(parsedUrl.siteId, parsedUrl.slug, parsedUrl.type)} disabled={state === 'Adding…'}>
+                  {state === 'Adding…' ? 'Adding…' : 'Follow URL'}
+                </button>
+              )}
+            </div>
+          </section>
+        );
+      })()}
+
       {msg._ && <p className="error">{msg._}</p>}
-      {sites?.length === 0 && !msg._ && <div className="panel empty section"><p>No sites are switched on right now.</p></div>}
-      {sites?.map((s) => (
+      {!parsedUrl && sites?.length === 0 && !msg._ && <div className="panel empty section"><p>No sites are switched on right now.</p></div>}
+      {!parsedUrl && sites?.map((s) => (
         <section key={s.siteId} className="section">
           <div className="section-head">
             <h2>{s.siteName}</h2>
@@ -82,17 +143,22 @@ export function SearchView({ initialQuery = '', initialSites = null }: { initial
                 {s.results.map((r) => {
                   const key = `${s.siteId}/${r.slug}`;
                   const state = msg[key];
+                  const existingId = followed[key];
                   return (
                     <li key={key}>
                       <div className="item">
-                        {r.coverUrl ? <img className="cover" src={r.coverUrl} alt="" loading="lazy" /> : <div className="cover" />}
+                        <CoverImage src={r.coverUrl} lazy />
                         <div className="body">
                           <div className="title">{r.title}</div>
                           <div className="meta"><span>{r.type}</span>{state && <span className="status-text" role="status">{state}</span>}</div>
                         </div>
-                        <button onClick={() => follow(s.siteId, r)} disabled={state === 'Adding…' || state === 'Added'}>
-                          {state === 'Added' ? 'Following' : 'Follow'}
-                        </button>
+                        {existingId ? (
+                          <Link href={`/series/${existingId}`} className="btn">Following</Link>
+                        ) : (
+                          <button onClick={() => follow(s.siteId, r)} disabled={state === 'Adding…'}>
+                            Follow
+                          </button>
+                        )}
                       </div>
                     </li>
                   );

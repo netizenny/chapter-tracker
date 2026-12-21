@@ -1,4 +1,6 @@
-// Row shape of the `dashboard` view (supabase/migrations/0003_dashboard.sql).
+import type { FollowStatus } from './types';
+
+// Row shape of the `dashboard` view (supabase/migrations/0003_dashboard.sql + 0005_reader_features.sql).
 export type DashboardRow = {
   series_id: string;
   title: string;
@@ -16,6 +18,9 @@ export type DashboardRow = {
   next_position: number | null;
   next_label: string | null;
   next_path: string | null;
+  status?: FollowStatus;
+  muted?: boolean;
+  notes?: string;
 };
 
 export type Status = 'ok' | 'pc' | 'down';
@@ -27,9 +32,12 @@ export function seriesStatus(s: Pick<DashboardRow, 'last_success_at' | 'blocked_
 }
 
 export function groupDashboard(rows: DashboardRow[]) {
-  const fresh = rows.filter((r) => r.unread > 0)
-    .sort((a, b) => (b.last_new_chapter_at ?? '').localeCompare(a.last_new_chapter_at ?? ''));
-  const caughtUp = rows.filter((r) => r.unread === 0)
+  const active = rows.filter((r) => !r.status || r.status === 'reading');
+  const paused = rows.filter((r) => r.status && r.status !== 'reading')
     .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
-  return { fresh, caughtUp };
+  const fresh = active.filter((r) => r.unread > 0)
+    .sort((a, b) => (b.last_new_chapter_at ?? '').localeCompare(a.last_new_chapter_at ?? ''));
+  const caughtUp = active.filter((r) => r.unread === 0)
+    .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+  return { fresh, caughtUp, paused };
 }

@@ -31,6 +31,40 @@ export async function POST(req: Request) {
   return out.ok ? Response.json(out) : Response.json({ error: out.error }, { status: out.status });
 }
 
+export async function PATCH(req: Request) {
+  const auth = await getUser();
+  if (!auth) return unauthorized();
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object' || typeof body.seriesId !== 'string') {
+    return Response.json({ error: 'bad request' }, { status: 400 });
+  }
+  const patch: { status?: string; muted?: boolean; notes?: string } = {};
+  if (body.status !== undefined) {
+    if (!['reading', 'on_hold', 'completed', 'dropped'].includes(body.status)) {
+      return Response.json({ error: 'invalid status' }, { status: 400 });
+    }
+    patch.status = body.status;
+  }
+  if (body.muted !== undefined) {
+    if (typeof body.muted !== 'boolean') return Response.json({ error: 'invalid muted' }, { status: 400 });
+    patch.muted = body.muted;
+  }
+  if (body.notes !== undefined) {
+    if (typeof body.notes !== 'string' || body.notes.length > 500) {
+      return Response.json({ error: 'notes must be at most 500 characters' }, { status: 400 });
+    }
+    patch.notes = body.notes;
+  }
+  if (!Object.keys(patch).length) return Response.json({ error: 'nothing to update' }, { status: 400 });
+
+  const { error } = await auth.supabase.from('follows').update(patch).eq('user_id', auth.user.id).eq('series_id', body.seriesId);
+  if (error) {
+    console.error('update follow error:', error);
+    return Response.json({ error: 'internal error' }, { status: 500 });
+  }
+  return new Response(null, { status: 204 });
+}
+
 export async function DELETE(req: Request) {
   const auth = await getUser();
   if (!auth) return unauthorized();

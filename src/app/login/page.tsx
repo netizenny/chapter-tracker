@@ -1,6 +1,6 @@
 'use client';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { checkCode, checkCredentials, MIN_PASSWORD } from '@/lib/auth-form';
 import { Brand } from '@/components/Brand';
 import { createClient } from '@/lib/supabase/client';
@@ -16,12 +16,21 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
+  const [inviteRequired, setInviteRequired] = useState(false);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(
     params.get('confirmed') ? { text: 'Email confirmed. Sign in with your email and password.' }
       : params.get('link') ? { text: 'That link expired or was already used. Try signing in; if your email is not confirmed yet we will send a new code.', error: true }
       : null,
   );
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/invite')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d?.required) setInviteRequired(true); })
+      .catch(() => {});
+  }, []);
   const auth = () => createClient().auth;
   const go = (s: Step, text?: string) => { setStep(s); setCode(''); setMsg(text ? { text } : null); };
 
@@ -58,6 +67,14 @@ export default function Login() {
       if (step === 'signup') {
         const bad = checkCredentials(em, password);
         if (bad) return bad;
+        if (inviteRequired) {
+          const inv = await fetch('/api/invite', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ code: inviteCode }),
+          });
+          if (!inv.ok) return 'Invalid invite code.';
+        }
         const { error } = await auth().signUp({ email: em, password, options: { emailRedirectTo: `${location.origin}/auth/confirm` } });
         if (error) return error.message;
         return go('confirm', `We sent an email to ${em}. Click its link (or enter its 6-digit code here). Already have an account? Use "Back" and sign in instead.`);
@@ -123,6 +140,12 @@ export default function Login() {
               onChange={(e) => setPassword(e.target.value)} required minLength={step === 'signin' ? undefined : MIN_PASSWORD}
               aria-describedby={step === 'signin' ? undefined : 'pw-rule'} />
             {step !== 'signin' && <span id="pw-rule" className="faint" style={{ fontWeight: 400, fontSize: 12 }}>At least {MIN_PASSWORD} characters.</span>}
+          </label>
+        )}
+        {step === 'signup' && inviteRequired && (
+          <label>
+            Invite code
+            <input type="text" autoComplete="off" value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} required />
           </label>
         )}
         {msg && <p className={msg.error ? 'error' : 'muted'} role="status" style={{ margin: 0 }}>{msg.text}</p>}

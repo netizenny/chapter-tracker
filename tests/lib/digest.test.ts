@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { digestItems, isDigestDue, renderDigest } from '@/lib/digest';
+import { digestItems, isDigestDue, renderDigest, renderWebhookText } from '@/lib/digest';
 import type { Chapter, Series } from '@/lib/types';
 
 const s = (over: Partial<Parameters<typeof isDigestDue>[0]> = {}) =>
@@ -59,4 +59,31 @@ test('rendered email escapes titles from source sites and links to the chapter a
   expect(html).toContain('https://app.test/unsubscribe?token=t');
   expect(text).toContain('https://asurascans.com/c/5');
   expect(subject).toBe('1 new chapter in 1 series');
+});
+
+test('weekly digest only sends on chosen local weekday', () => {
+  // 2026-04-05T21:10:00Z is Sunday (0) in UTC
+  expect(isDigestDue(s({ timezone: 'UTC', digest_frequency: 'weekly', digest_day: 0 }), new Date('2026-04-05T21:10:00Z'))).toBe(true);
+  expect(isDigestDue(s({ timezone: 'UTC', digest_frequency: 'weekly', digest_day: 1 }), new Date('2026-04-05T21:10:00Z'))).toBe(false);
+});
+
+test('digest skips muted and non-reading series', () => {
+  const follows = [
+    { series: series('a'), created_at: '2026-04-01T00:00:00Z', status: 'reading', muted: false },
+    { series: series('b'), created_at: '2026-04-01T00:00:00Z', status: 'reading', muted: true },
+    { series: series('c'), created_at: '2026-04-01T00:00:00Z', status: 'on_hold', muted: false },
+  ];
+  const chapters = [
+    ch('a', 'a1', '2026-04-05T01:00:00Z'),
+    ch('b', 'b1', '2026-04-05T01:00:00Z'),
+    ch('c', 'c1', '2026-04-05T01:00:00Z'),
+  ];
+  expect(digestItems(follows, chapters, '2026-04-04T00:00:00Z').map((i) => i.series.id)).toEqual(['a']);
+});
+
+test('renderWebhookText formats concise markdown with links', () => {
+  const items = [{ series: { ...series('a', 'Solo'), site_id: 'asura' } as Series, newChapters: [ch('a', 'Chapter 5', 'x', { path: '/c/5' })] }];
+  const msg = renderWebhookText(items, { asura: 'https://asurascans.com' });
+  expect(msg).toContain('**1 new chapter in 1 series**');
+  expect(msg).toContain('https://asurascans.com/c/5');
 });

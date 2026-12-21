@@ -1,0 +1,221 @@
+'use client';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { TimezoneDefault } from '@/app/settings/TimezoneDefault';
+import { createClient } from '@/lib/supabase/client';
+
+export type SettingsFormValues = {
+  email_enabled: boolean;
+  digest_hour: number;
+  timezone: string;
+  digest_frequency: 'daily' | 'weekly';
+  digest_day: number;
+  webhook_url: string;
+};
+
+export type SaveResult = { ok: true } | { ok: false; error: string };
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+export function SettingsForm({
+  s,
+  email,
+  zones,
+  action,
+}: {
+  s: SettingsFormValues;
+  email: string;
+  zones: string[];
+  action: (f: FormData) => Promise<SaveResult>;
+}) {
+  const [freq, setFreq] = useState<'daily' | 'weekly'>(s.digest_frequency);
+  const [saving, setSaving] = useState(false);
+  const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
+
+  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setSaving(true);
+    setMsg(null);
+    try {
+      const res = await action(new FormData(e.currentTarget));
+      setMsg(res.ok ? { text: 'Saved' } : { text: res.error, error: true });
+    } catch {
+      setMsg({ text: 'Could not save settings.', error: true });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} className="panel pad form">
+      <label className="switch-row">
+        <span>
+          Send me the digest email
+          <p>Goes to {email}.</p>
+        </span>
+        <input type="checkbox" className="switch" name="email_enabled" defaultChecked={s.email_enabled} />
+      </label>
+      <div className="fields">
+        <label>
+          Send at
+          <select name="digest_hour" defaultValue={s.digest_hour}>
+            {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+          </select>
+        </label>
+        <label>
+          Time zone
+          <TimezoneDefault saved={s.timezone} zones={zones} />
+        </label>
+      </div>
+      <div className="fields">
+        <label>
+          Frequency
+          <select name="digest_frequency" value={freq} onChange={(e) => setFreq(e.target.value as 'daily' | 'weekly')}>
+            <option value="daily">Daily</option>
+            <option value="weekly">Weekly</option>
+          </select>
+        </label>
+        {freq === 'weekly' && (
+          <label>
+            Day of week
+            <select name="digest_day" defaultValue={s.digest_day}>
+              {DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+      <label>
+        Discord / Webhook URL <span className="faint" style={{ fontWeight: 400 }}>(optional)</span>
+        <input
+          type="url"
+          name="webhook_url"
+          placeholder="https://discord.com/api/webhooks/…"
+          defaultValue={s.webhook_url}
+        />
+      </label>
+      <div className="foot" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <span className={msg?.error ? 'error' : 'status-text'} role="status">{msg?.text ?? ''}</span>
+        <button className="primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+      </div>
+    </form>
+  );
+}
+
+export function LibraryBackupControls() {
+  const router = useRouter();
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setBusy(true);
+    setMsg('Importing…');
+    try {
+      const json = JSON.parse(await file.text());
+      const res = await fetch('/api/import', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(json),
+      });
+      const body = await res.json().catch(() => null);
+      if (res.ok) {
+        const extra = body.errors?.length ? ` (${body.errors.length} failed)` : '';
+        setMsg(`Imported ${body.imported} series${extra}.`);
+        router.refresh();
+      } else {
+        setMsg(body?.error ?? 'Import failed.');
+      }
+    } catch {
+      setMsg('Invalid JSON backup file.');
+    } finally {
+      setBusy(false);
+      e.target.value = '';
+    }
+  }
+
+  return (
+    <div className="panel pad form">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div>
+          <strong>Export backup</strong>
+          <p className="muted" style={{ margin: '2px 0 0' }}>Download your followed series, statuses, and notes as JSON.</p>
+        </div>
+        <a href="/api/export" className="btn">Export JSON</a>
+      </div>
+      <div className="row" style={{ justifyContent: 'space-between', borderTop: '1px solid var(--rule)', paddingTop: 16 }}>
+        <div>
+          <strong>Import backup</strong>
+          <p className="muted" style={{ margin: '2px 0 0' }}>Restore a previously exported JSON file.</p>
+          {msg && <span className="status-text" role="status">{msg}</span>}
+        </div>
+        <label className="btn" style={{ cursor: busy ? 'default' : 'pointer', fontWeight: 500 }}>
+          {busy ? 'Importing…' : 'Import JSON'}
+          <input type="file" accept="application/json,.json" onChange={onFile} disabled={busy} style={{ display: 'none' }} />
+        </label>
+      </div>
+    </div>
+  );
+}
+
+type BeforeInstallPromptEvent = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
+
+export function InstallAppButton() {
+  const [promptEvent, setPromptEvent] = useState<BeforeInstallPromptEvent | null>(null);
+  const [installed, setInstalled] = useState(false);
+
+  useEffect(() => {
+    const handler = (e: Event) => {
+      e.preventDefault();
+      setPromptEvent(e as BeforeInstallPromptEvent);
+    };
+    window.addEventListener('beforeinstallprompt', handler);
+    return () => window.removeEventListener('beforeinstallprompt', handler);
+  }, []);
+
+  async function install() {
+    if (!promptEvent) return;
+    await promptEvent.prompt();
+    const { outcome } = await promptEvent.userChoice;
+    if (outcome === 'accepted') setInstalled(true);
+    setPromptEvent(null);
+  }
+
+  return (
+    <div className="panel pad row" style={{ justifyContent: 'space-between' }}>
+      <div>
+        <strong>{installed ? 'Installed' : 'Add to home screen'}</strong>
+        <p className="muted" style={{ margin: '2px 0 0' }}>
+          {promptEvent
+            ? 'Install Chapter Tracker as an app for one-tap access.'
+            : 'On iPhone: tap Share → Add to Home Screen. On Android/Desktop: use your browser menu → Install app.'}
+        </p>
+      </div>
+      {promptEvent && <button type="button" onClick={install}>Install app</button>}
+    </div>
+  );
+}
+
+export function SignOutButton() {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+
+  async function signOut() {
+    setBusy(true);
+    await createClient().auth.signOut();
+    router.replace('/login');
+    router.refresh();
+  }
+
+  return (
+    <div className="panel pad row" style={{ justifyContent: 'space-between' }}>
+      <div>
+        <strong>Sign out</strong>
+        <p className="muted" style={{ margin: '2px 0 0' }}>End your current session on this device.</p>
+      </div>
+      <button type="button" className="danger" onClick={signOut} disabled={busy}>
+        {busy ? 'Signing out…' : 'Sign out'}
+      </button>
+    </div>
+  );
+}

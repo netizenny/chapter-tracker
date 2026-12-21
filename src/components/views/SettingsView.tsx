@@ -1,8 +1,18 @@
-import { TimezoneDefault } from '@/app/settings/TimezoneDefault';
+import { InstallAppButton, LibraryBackupControls, SettingsForm, SignOutButton, type SaveResult, type SettingsFormValues } from '@/components/SettingsForm';
 
-export type SettingsValues = { email_enabled: boolean; digest_hour: number; timezone: string };
+export type SettingsValues = SettingsFormValues;
 
-export function SettingsView({ s, email, zones, action }: { s: SettingsValues; email: string; zones: string[]; action: (f: FormData) => Promise<void> }) {
+export function SettingsView({
+  s,
+  email,
+  zones,
+  action,
+}: {
+  s: SettingsValues;
+  email: string;
+  zones: string[];
+  action: (f: FormData) => Promise<SaveResult>;
+}) {
   return (
     <>
       <div className="title-row">
@@ -11,33 +21,37 @@ export function SettingsView({ s, email, zones, action }: { s: SettingsValues; e
           <p>Signed in as {email}.</p>
         </div>
       </div>
+
       <div className="setting">
         <div>
-          <h2>Daily email</h2>
-          <p>One email at the hour you pick, listing every series with new chapters. No email on days with nothing new.</p>
+          <h2>Notifications</h2>
+          <p>One digest listing every active series with new chapters. Muted or paused series are skipped automatically.</p>
         </div>
-        <form action={action} className="panel pad form">
-          <label className="switch-row">
-            <span>
-              Send me the daily email
-              <p>Goes to {email}.</p>
-            </span>
-            <input type="checkbox" className="switch" name="email_enabled" defaultChecked={s.email_enabled} />
-          </label>
-          <div className="fields">
-            <label>
-              Send at
-              <select name="digest_hour" defaultValue={s.digest_hour}>
-                {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
-              </select>
-            </label>
-            <label>
-              Time zone
-              <TimezoneDefault saved={s.timezone} zones={zones} />
-            </label>
-          </div>
-          <div className="foot"><button className="primary">Save</button></div>
-        </form>
+        <SettingsForm s={s} email={email} zones={zones} action={action} />
+      </div>
+
+      <div className="setting">
+        <div>
+          <h2>Library backup</h2>
+          <p>Export your library anytime or move it from a backup file.</p>
+        </div>
+        <LibraryBackupControls />
+      </div>
+
+      <div className="setting">
+        <div>
+          <h2>App</h2>
+          <p>Install Chapter Tracker on your phone or desktop for quick daily checks.</p>
+        </div>
+        <InstallAppButton />
+      </div>
+
+      <div className="setting">
+        <div>
+          <h2>Account</h2>
+          <p>Manage your session on this browser.</p>
+        </div>
+        <SignOutButton />
       </div>
     </>
   );

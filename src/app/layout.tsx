@@ -32,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
       <body>
         <Suspense fallback={null}><TopBar /></Suspense>
         <main className="page">
-          <Suspense fallback={<p className="muted">Loading…</p>}>{children}</Suspense>
+          <Suspense fallback={<div className="skeleton-page" aria-label="Loading"><div className="sk sk-title" /><div className="sk sk-row" /><div className="sk sk-row" /><div className="sk sk-row" /></div>}>{children}</Suspense>
         </main>
         <UndoToast />
       </body>

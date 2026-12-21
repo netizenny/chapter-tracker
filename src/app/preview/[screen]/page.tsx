@@ -8,7 +8,7 @@ import { TopBarView } from '@/components/views/TopBarView';
 import { CHAPTERS, FAILING, LIBRARY, NOW, SEARCH, SERIES, SITES } from '../fixtures';
 
 // Design preview with sample data: no Supabase, no auth. Off unless UI_PREVIEW=1 (never set on Render).
-async function noop() { 'use server'; }
+async function noop() { 'use server'; return { ok: true as const }; }
 
 export default async function Preview({ params }: PageProps<'/preview/[screen]'>) {
   if (process.env.UI_PREVIEW !== '1') notFound();
@@ -19,7 +19,7 @@ export default async function Preview({ params }: PageProps<'/preview/[screen]'>
     series: <SeriesView follow={SERIES} chapters={CHAPTERS} now={NOW} />,
     search: <SearchView initialQuery="omniscient" initialSites={SEARCH} />,
     'search-idle': <SearchView />,
-    settings: <SettingsView s={{ email_enabled: true, digest_hour: 21, timezone: 'America/Los_Angeles' }} email="mina@chapters.test" zones={['America/Los_Angeles', 'Europe/London', 'UTC']} action={noop} />,
+    settings: <SettingsView s={{ email_enabled: true, digest_hour: 21, timezone: 'America/Los_Angeles', digest_frequency: 'daily', digest_day: 0, webhook_url: '' }} email="mina@chapters.test" zones={['America/Los_Angeles', 'Europe/London', 'UTC']} action={noop} />,
     admin: <AdminView sites={SITES} failing={FAILING} now={NOW} />,
   }[screen];
   if (!body) notFound();

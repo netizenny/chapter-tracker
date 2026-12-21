@@ -1,32 +1,40 @@
 import { chapterUrl } from './adapters';
 import type { Chapter, Series, UserSettings } from './types';
 
-type DueFields = Pick<UserSettings, 'email_enabled' | 'digest_hour' | 'timezone' | 'last_digest_at'>;
+type DueFields = Pick<UserSettings, 'email_enabled' | 'digest_hour' | 'timezone' | 'last_digest_at' | 'digest_frequency' | 'digest_day'>;
+
+const WEEKDAYS: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
 
 function localParts(d: Date, timeZone: string) {
   let fmt: Intl.DateTimeFormat;
   try {
-    fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
+    fmt = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', weekday: 'short', hourCycle: 'h23' });
   } catch {
-    fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
+    fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', weekday: 'short', hourCycle: 'h23' });
   }
   const p = Object.fromEntries(fmt.formatToParts(d).map((x) => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) };
+  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), weekday: WEEKDAYS[p.weekday] ?? 0 };
 }
 
 /** True from the user's chosen local hour until midnight, at most once per local calendar day
- * (GitHub cron runs are often late or skipped, so an exact-hour match would drop days). */
+ * (and on the chosen weekday when digest_frequency is 'weekly'). */
 export function isDigestDue(s: DueFields, now: Date): boolean {
   if (!s.email_enabled) return false;
   const here = localParts(now, s.timezone);
+  if (s.digest_frequency === 'weekly' && here.weekday !== (s.digest_day ?? 0)) return false;
   if (here.hour < s.digest_hour) return false;
   return !s.last_digest_at || localParts(new Date(s.last_digest_at), s.timezone).date < here.date;
 }
 
 export type DigestItem = { series: Series; newChapters: Chapter[] };
 
-export function digestItems(follows: Array<{ series: Series; created_at: string }>, chapters: Chapter[], since: string | null): DigestItem[] {
+export function digestItems(
+  follows: Array<{ series: Series; created_at: string; muted?: boolean; status?: string }>,
+  chapters: Chapter[],
+  since: string | null,
+): DigestItem[] {
   return follows
+    .filter((f) => !f.muted && (!f.status || f.status === 'reading'))
     .map(({ series, created_at }) => {
       const from = since && since > created_at ? since : created_at;
       const newChapters = chapters
@@ -51,4 +59,16 @@ ${items.map((i) => `<h3 style="margin:16px 0 4px">${esc(i.series.title)}</h3>
 </div>`;
   const text = [subject, '', ...items.flatMap((i) => [i.series.title, ...i.newChapters.map((c) => `  ${c.label}: ${link(i, c)}`), '']), `Unsubscribe: ${unsubscribeUrl}`].join('\n');
   return { subject, html, text };
+}
+
+/** Concise Discord/Slack-compatible webhook message listing new chapters. */
+export function renderWebhookText(items: DigestItem[], baseUrls: Record<string, string>): string {
+  const total = items.reduce((n, i) => n + i.newChapters.length, 0);
+  const header = `**${total} new chapter${total === 1 ? '' : 's'} in ${items.length} series**`;
+  const lines = items.flatMap((i) => [
+    `\n**${i.series.title}**`,
+    ...i.newChapters.slice(0, 5).map((c) => `• ${c.label} — ${chapterUrl(baseUrls[i.series.site_id], c.path)}`),
+    ...(i.newChapters.length > 5 ? [`• …and ${i.newChapters.length - 5} more`] : []),
+  ]);
+  return [header, ...lines].join('\n').slice(0, 1950);
 }

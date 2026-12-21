@@ -1,8 +1,9 @@
 // Hourly digest job (GitHub Actions). Sends each due user one email listing new chapters; skips users with nothing new.
 import { createClient } from '@supabase/supabase-js';
 import { Resend } from 'resend';
-import { digestItems, isDigestDue, renderDigest } from '../src/lib/digest';
+import { digestItems, isDigestDue, renderDigest, renderWebhookText } from '../src/lib/digest';
 import type { Chapter, Series, UserSettings } from '../src/lib/types';
+import { isSafePublicHttpsUrl } from '../src/lib/url';
 
 const PAGE = 1000;
 
@@ -34,9 +35,14 @@ async function main() {
     if (!isDigestDue(s, now)) continue;
     try {
       const since = s.last_digest_at ?? new Date(now.getTime() - 24 * 3600_000).toISOString();
-      const { data: follows, error: fErr } = await sb.from('follows').select('created_at, series(*)').eq('user_id', s.user_id);
+      const { data: follows, error: fErr } = await sb.from('follows').select('created_at, status, muted, series(*)').eq('user_id', s.user_id);
       if (fErr) throw new Error(fErr.message);
-      const fl = (follows ?? []).map((f) => ({ created_at: f.created_at as string, series: f.series as unknown as Series }));
+      const fl = (follows ?? []).map((f) => ({
+        created_at: f.created_at as string,
+        status: (f.status as string | undefined) ?? 'reading',
+        muted: Boolean(f.muted),
+        series: f.series as unknown as Series,
+      }));
       const ids = fl.map((f) => f.series.id);
       const chapters: Chapter[] = [];
       if (ids.length) {
@@ -62,6 +68,19 @@ async function main() {
           headers: { 'List-Unsubscribe': `<${unsub}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
         });
         if (res.error) throw new Error(res.error.message);
+        if (s.webhook_url && isSafePublicHttpsUrl(s.webhook_url)) {
+          try {
+            const wh = await fetch(s.webhook_url, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ content: renderWebhookText(items, baseUrls) }),
+              signal: AbortSignal.timeout(10_000),
+            });
+            if (!wh.ok) console.error(`webhook returned HTTP ${wh.status} for ${s.user_id}`);
+          } catch (whErr) {
+            console.error(`webhook failed for ${s.user_id}:`, whErr instanceof Error ? whErr.message : whErr);
+          }
+        }
         sent++;
       } else empty++;
       // Mark the day done either way so an empty day is not re-checked every hour. Errors above skip this.

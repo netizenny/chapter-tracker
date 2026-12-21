@@ -1,6 +1,7 @@
 import type { PoliteFetch } from './http';
 import { asura } from './asura';
 import { chikari } from './chikari';
+import { mangadex } from './mangadex';
 
 export type SearchResult = { slug: string; title: string; coverUrl: string | null; type: 'manhwa' | 'novel' };
 export type FetchedChapter = { sourceChapterId: string; label: string; path: string; publishedAt: string | null };
@@ -14,7 +15,7 @@ export interface Adapter {
 }
 
 // Reaper is not written yet (site down); its sites row stays disabled.
-export const adapters: Record<string, Adapter> = { asura, chikari };
+export const adapters: Record<string, Adapter> = { asura, chikari, mangadex };
 
 export function chapterUrl(baseUrl: string, path: string): string {
   return new URL(path, baseUrl).toString();

@@ -4,7 +4,7 @@
 
 **All your manhwa and novel updates, in one clean reading list.**
 
-Track new chapters across sites, see exactly how many you haven't read, pick up where you left off in one click, and get a single daily email when new chapters drop.
+Track new chapters across sites, see exactly how many you haven't read, pick up where you left off in one click, and get a daily or weekly digest when new chapters drop.
 
 [![Live App](https://img.shields.io/badge/Live_App-Open_Chapter_Tracker-black?style=for-the-badge)](https://chapter-tracker.onrender.com)
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
@@ -19,7 +19,7 @@ Track new chapters across sites, see exactly how many you haven't read, pick up 
 
 If you read manhwa or web novels across multiple sites, keeping track of which series updated — and which chapter you were actually on — gets messy fast. Too many open tabs, lost bookmarks, and endless checking for new releases.
 
-**Chapter Tracker** gives you one calm, uncluttered dashboard for everything you're reading. Follow a series once, and the app watches for new chapters automatically, tracks your unread count, and sends you a concise daily digest only when there's actually something new to read.
+**Chapter Tracker** gives you one calm, uncluttered dashboard for everything you're reading. Follow a series by title or by pasting its link, and the app watches for new chapters automatically, tracks your unread count, lets you organize your library into shelves, and notifies you only when there's actually something new to read.
 
 ---
 
@@ -27,13 +27,16 @@ If you read manhwa or web novels across multiple sites, keeping track of which s
 
 | Feature | What it does |
 |---|---|
-| **Unified Library** | See every series you follow in one list, sorted with unread updates up top and caught-up titles tucked cleanly underneath. |
+| **Unified Library & Filters** | See every series in one list, with unread updates up top, caught-up titles below, and paused/finished titles tucked into their own shelf. Filter by type, site, or title, and sort by latest update, most unread, or A–Z. |
 | **Accurate Unread Counts** | Counts real chapter entries — so `12.5`, side stories, and season resets are always tracked reliably. |
 | **One-Click Reading + Undo** | Click any chapter to jump straight to the source site and mark it (and everything before it) as read. Misclicked? Hit **Undo** from the toast. |
-| **Cross-Site Search** | Search supported sites at once, add new series in a click, and choose whether to start caught up or from the beginning. |
-| **Daily Email Digest** | Optional email summary delivered once a day at your chosen local time — and only sent when new chapters have come out. |
-| **Built-In Site Status** | Clear status badges let you know if a source is checking normally, temporarily down, using PC fallback, or had a chapter removed. |
-| **Clean & Mobile-Ready** | Dark, distraction-free interface designed to work smoothly on desktop and phone (installable as a web app). |
+| **Reading Status, Mute & Notes** | Mark titles as **Reading**, **On hold**, **Completed**, or **Dropped**, mute individual series from digests, and save personal notes on where you left off. |
+| **Cross-Site Search & Paste URL** | Search supported sites at once, see what you're already following, or paste a direct series link to follow it in one click. |
+| **Chapter List Tools** | On any series page: trigger a manual **Check now**, filter chapters by name, toggle **Unread only**, switch **Newest / Oldest**, and **Jump to last read**. |
+| **Daily / Weekly Digest & Webhooks** | Choose a daily or weekly email digest at your preferred local time, and optionally send updates straight to a Discord webhook. |
+| **Library Backup (Export / Import)** | Export your followed series, statuses, mutes, and notes as JSON anytime — or restore them from a backup file. |
+| **Built-In Site Status** | Clear badges let you know if a source is checking normally, temporarily down, using PC fallback, or had a chapter removed. |
+| **Clean & Mobile-Ready (PWA)** | Dark, distraction-free interface with install support on phone and desktop. |
 
 ---
 
@@ -43,6 +46,7 @@ If you read manhwa or web novels across multiple sites, keeping track of which s
 |---|---|---|
 | **Asura Scans** (`asurascans.com`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Tracks free releases automatically |
 | **chikari.moe** (`chikari.moe`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Supports English manhwa & novel chapters |
+| **MangaDex** (`mangadex.org`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Official JSON API with duplicate release deduplication |
 | **Reaper Scans** (`reaperscans.com`) | ![Planned](https://img.shields.io/badge/Planned-6b7280?style=flat-square) | Awaiting a working domain & adapter |
 
 ---
@@ -50,10 +54,10 @@ If you read manhwa or web novels across multiple sites, keeping track of which s
 ## How Readers Use It
 
 1. **Create an account** — Sign up with email and password and confirm with a 6-digit code.
-2. **Search & follow** — Find any manhwa or novel across supported sites and add it to your library.
-3. **Read & stay caught up** — Open your next unread chapter straight from the dashboard, or let the optional daily email tell you when something new arrives.
+2. **Search or paste a link** — Find any manhwa or novel across supported sites (or paste a series URL directly).
+3. **Read & stay caught up** — Open your next unread chapter straight from the dashboard, organize paused titles, or let daily/weekly digests and Discord webhooks notify you.
 
-> **Heads up:** The live demo runs on Render's free tier, so the very first visit after an idle period can take ~50 seconds to wake up.
+> **Heads up:** The live demo runs on Render's free tier, so the very first visit after an idle period can take ~50 seconds to wake up. (Self-hosters looking for instant wake-ups can also deploy the Next.js app to Vercel Hobby while keeping Supabase + GitHub Actions.)
 
 ---
 
@@ -73,9 +77,9 @@ npm run dev
 ### Architecture Overview
 
 - **Web App (`src/app/`, `src/components/`)**: Next.js App Router with Supabase Auth, Row Level Security (RLS), and `security_invoker` views (`dashboard`, `series_to_check`).
-- **Site Adapters (`src/lib/adapters/`)**: Modular adapters (`asura.ts`, `chikari.ts`) registered in `index.ts`. Polite per-host rate limiting and Cloudflare challenge detection live in `http.ts`.
-- **Cloud Checker (`checker/run.ts --mode=cloud`)**: Runs every 2 hours via GitHub Actions (`.github/workflows/check.yml`). Series blocked by Cloudflare automatically move to PC fallback and are retried daily (00:00–02:00 UTC).
-- **Daily Digest (`checker/digest.ts`)**: Runs hourly via GitHub Actions (`.github/workflows/digest.yml`) and sends emails through Resend at or after each user's configured local hour.
+- **Site Adapters (`src/lib/adapters/`)**: Modular adapters (`asura.ts`, `chikari.ts`, `mangadex.ts`) registered in `index.ts`, plus URL auto-detection in `parse-url.ts`. Polite per-host rate limiting and Cloudflare challenge detection live in `http.ts`.
+- **Cloud Checker (`checker/run.ts --mode=cloud`)**: Runs every 2 hours via GitHub Actions (`.github/workflows/check.yml`). Supports optional `ADMIN_ALERT_EMAIL` failure alerts via Resend when a site fails repeatedly with zero successes.
+- **Digest & Webhooks (`checker/digest.ts`)**: Runs hourly via GitHub Actions (`.github/workflows/digest.yml`). Sends daily or weekly emails via Resend and optional Discord-compatible webhook notifications.
 - **PC Fallback (`checker/pc-task.ps1`)**: Optional Windows Scheduled Task that fetches cloud-blocked series from your PC using only `PC_CHECKER_TOKEN` (no database service key).
 
 ### Deploying Your Own Instance
@@ -86,15 +90,14 @@ npm run dev
    ```sql
    insert into admins(user_id) select id from auth.users where email = '<your-email>';
    ```
-4. **Render** — Create a web service with build command `npm ci && npm run build` and start command `npm start`. Set environment variables:
+4. **Hosting (Render or Vercel)** — Build command `npm ci && npm run build`, start command `npm start`. Set environment variables:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY`
    - `APP_URL` (e.g. `https://chapter-tracker.onrender.com`)
    - `PC_CHECKER_TOKEN` (random string ≥32 chars, e.g. `openssl rand -hex 24`)
-5. **GitHub Actions secrets** — Add `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `RESEND_FROM`, and `APP_URL`, then trigger both workflows once manually.
-   - Public repos pause scheduled workflows after 60 days without commits.
-   - Private repos count workflow runs against the monthly free Actions minutes quota.
+   - `INVITE_CODE` *(optional)* — require an invite code to sign up on `/login`
+5. **GitHub Actions secrets** — Add `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `RESEND_FROM`, `APP_URL`, and optional `ADMIN_ALERT_EMAIL`.
 6. **Resend** — Verify your sending domain and set `RESEND_FROM` to an address on that domain.
 7. **PC fallback (optional)** — Create `.env.pc` in the repo root with `APP_URL` and `PC_CHECKER_TOKEN`, then run:
    ```powershell
@@ -103,8 +106,8 @@ npm run dev
 
 ### Adding a New Site
 
-1. Create an adapter in `src/lib/adapters/<site>.ts` implementing `search` and `fetchSeries` (see `asura.ts`).
-2. Register it in `src/lib/adapters/index.ts`.
+1. Create an adapter in `src/lib/adapters/<site>.ts` implementing `search` and `fetchSeries` (see `asura.ts` or `mangadex.ts`).
+2. Register it in `src/lib/adapters/index.ts` and add its URL matcher in `src/lib/adapters/parse-url.ts`.
 3. Enable the site on the **Admin** page (or via a SQL migration).
 
 </details>
