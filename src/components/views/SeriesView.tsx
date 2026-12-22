@@ -32,7 +32,7 @@ export function SeriesView({ follow, chapters, now = new Date() }: { follow: Das
             </ChapterLink>
           )}
           <CheckNowButton seriesId={id} />
-          {chapters[0] && follow.unread > 0 && <SetPosition seriesId={id} position={chapters[0].position}>Mark all read</SetPosition>}
+          {chapters[0] && follow.unread > 0 && <SetPosition seriesId={id} position={chapters[0].position} label={chapters[0].label}>Mark all read</SetPosition>}
           {last >= 0 && <SetPosition seriesId={id} position={null} className="text">Mark all unread</SetPosition>}
           <Unfollow seriesId={id} />
         </div>

@@ -35,7 +35,10 @@ export async function POST(req: Request) {
     const type = x.type === 'novel' ? 'novel' : x.type === 'manhwa' ? 'manhwa' : null;
     if (!siteId || !/^[\w-]{1,200}$/.test(slug) || !type) { skipped++; continue; }
 
-    const out = await followSeries(db, auth.user.id, { siteId, slug, type, startAt: 'latest' }, { adapters, http });
+    // Older backups have no position; those series start caught up. -1 means "nothing read", like null.
+    const pos = x.last_read_position;
+    const lastRead = pos === null || pos === -1 ? null : Number.isInteger(pos) && (pos as number) >= 0 ? (pos as number) : undefined;
+    const out = await followSeries(db, auth.user.id, { siteId, slug, type, startAt: 'latest', lastRead }, { adapters, http });
     if (!out.ok) {
       if (out.error === 'follow_cap_reached') {
         errors.push('Follow cap (100) reached; remaining entries skipped.');

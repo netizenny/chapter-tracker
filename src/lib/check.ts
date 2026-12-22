@@ -4,14 +4,14 @@ import type { Chapter } from './types';
 import { sanitizeHttpsUrl } from './url';
 
 export type CheckResult =
-  | { kind: 'ok'; title: string; coverUrl: string | null; chapters: FetchedChapter[] }
+  | { kind: 'ok'; title: string; coverUrl: string | null; chapters: FetchedChapter[]; type?: 'manhwa' | 'novel' }
   | { kind: 'blocked' }
   | { kind: 'error'; message: string };
 
 export async function runCheck(adapter: Adapter, baseUrl: string, slug: string, http: PoliteFetch): Promise<CheckResult> {
   try {
     const s = await adapter.fetchSeries(baseUrl, slug, http);
-    return { kind: 'ok', title: s.title, coverUrl: sanitizeHttpsUrl(s.coverUrl), chapters: s.chapters };
+    return { kind: 'ok', title: s.title, coverUrl: sanitizeHttpsUrl(s.coverUrl), chapters: s.chapters, type: s.type };
   } catch (err) {
     if (err instanceof BlockedError) return { kind: 'blocked' };
     return { kind: 'error', message: err instanceof Error ? err.message : String(err) };

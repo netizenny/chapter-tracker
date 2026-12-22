@@ -21,7 +21,7 @@ export interface FollowDb {
   insertFollow(userId: string, seriesId: string, lastReadPosition: number | null): Promise<void>;
 }
 
-export type FollowInput = { siteId: string; slug: string; type: 'manhwa' | 'novel'; startAt?: 'latest' | 'beginning' };
+export type FollowInput = { siteId: string; slug: string; type: 'manhwa' | 'novel'; startAt?: 'latest' | 'beginning'; /** From a backup; wins over startAt. */ lastRead?: number | null };
 export type FollowOutcome = { ok: true; seriesId: string } | { ok: false; status: 400 | 409 | 502; error: string };
 
 // A series nobody follows is not checked; re-check one this stale before following so its
@@ -52,15 +52,16 @@ export async function followSeries(
     const result = await runCheck(adapter, site.base_url, input.slug, deps.http);
     if (!series) {
       if (result.kind !== 'ok') return { ok: false, status: 502, error: 'source_unavailable' };
-      series = await db.createSeries({ site_id: site.id, slug: input.slug, title: result.title, cover_url: result.coverUrl, type: input.type });
+      series = await db.createSeries({ site_id: site.id, slug: input.slug, title: result.title, cover_url: result.coverUrl, type: result.type ?? input.type });
     }
     await applyResult(db.checker, series, result, 'web', now);
   }
 
   let last: number | null = null;
-  if (input.startAt !== 'beginning') {
+  if (input.lastRead !== undefined ? input.lastRead !== null : input.startAt !== 'beginning') {
     const live = (await db.checker.existingChapters(series.id)).filter((c) => !c.removed);
     last = live.length ? Math.max(...live.map((c) => c.position)) : null;
+    if (last !== null && typeof input.lastRead === 'number') last = Math.min(last, input.lastRead);
   }
   try {
     await db.insertFollow(userId, series.id, last);

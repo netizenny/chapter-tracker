@@ -29,6 +29,6 @@ export const asura: Adapter = {
         path: `${series.public_url}/chapter/${c.number}`,
         publishedAt: c.published_at,
       }));
-    return { title: series.title, coverUrl: series.cover ?? null, chapters };
+    return { title: series.title, coverUrl: series.cover ?? null, chapters, type: kind(series.type) };
   },
 };

@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { getUser } from '@/lib/auth';
@@ -43,10 +44,17 @@ async function save(form: FormData): Promise<SaveResult> {
   return { ok: true };
 }
 
+export const metadata: Metadata = { title: 'Settings' };
+
 export default async function Settings() {
   const auth = await getUser();
   if (!auth) redirect('/login');
-  const { data } = await auth.supabase.from('user_settings').select('*').eq('user_id', auth.user.id).maybeSingle<UserSettings>();
+  const { data, error } = await auth.supabase.from('user_settings').select('*').eq('user_id', auth.user.id).maybeSingle<UserSettings>();
+  // Showing defaults here would let Save overwrite the real settings.
+  if (error) {
+    console.error('settings load error:', error);
+    throw new Error('settings load failed');
+  }
   const s = {
     email_enabled: data?.email_enabled ?? false,
     digest_hour: data?.digest_hour ?? 21,

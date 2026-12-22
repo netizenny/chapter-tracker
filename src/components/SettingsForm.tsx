@@ -2,6 +2,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { TimezoneDefault } from '@/app/settings/TimezoneDefault';
+import { apiError } from '@/lib/api-error';
 import { createClient } from '@/lib/supabase/client';
 
 export type SettingsFormValues = {
@@ -51,7 +52,7 @@ export function SettingsForm({
       <label className="switch-row">
         <span>
           Send me the digest email
-          <p>Goes to {email}.</p>
+          <small>Goes to {email}.</small>
         </span>
         <input type="checkbox" className="switch" name="email_enabled" defaultChecked={s.email_enabled} />
       </label>
@@ -85,7 +86,7 @@ export function SettingsForm({
         )}
       </div>
       <label>
-        Discord / Slack webhook URL <span className="faint" style={{ fontWeight: 400 }}>(optional)</span>
+        <span>Discord or Slack webhook URL <span className="faint" style={{ fontWeight: 400 }}>(optional)</span></span>
         <input
           type="url"
           name="webhook_url"
@@ -111,8 +112,16 @@ export function LibraryBackupControls() {
     if (!file) return;
     setBusy(true);
     setMsg('Importing…');
+    let json: unknown;
     try {
-      const json = JSON.parse(await file.text());
+      json = JSON.parse(await file.text());
+    } catch {
+      setMsg('This file is not a JSON backup.');
+      setBusy(false);
+      e.target.value = '';
+      return;
+    }
+    try {
       const res = await fetch('/api/import', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -124,10 +133,10 @@ export function LibraryBackupControls() {
         setMsg(`Imported ${body.imported} series${extra}.`);
         router.refresh();
       } else {
-        setMsg(body?.error ?? 'Import failed.');
+        setMsg(res.status === 400 ? 'This is not a Chapter Tracker backup, or it lists more than 100 series.' : apiError(res, 'Import failed. Try again.'));
       }
     } catch {
-      setMsg('Invalid JSON backup file.');
+      setMsg('The connection dropped. Check your library, then import again if series are missing.');
     } finally {
       setBusy(false);
       e.target.value = '';
@@ -139,19 +148,19 @@ export function LibraryBackupControls() {
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <div>
           <strong>Export backup</strong>
-          <p className="muted" style={{ margin: '2px 0 0' }}>Download your followed series, statuses, and notes as JSON.</p>
+          <p className="muted" style={{ margin: '2px 0 0' }}>Download your followed series, reading positions, statuses and notes as JSON.</p>
         </div>
         <a href="/api/export" className="btn">Export JSON</a>
       </div>
       <div className="row" style={{ justifyContent: 'space-between', borderTop: '1px solid var(--rule)', paddingTop: 16 }}>
         <div>
           <strong>Import backup</strong>
-          <p className="muted" style={{ margin: '2px 0 0' }}>Restore a previously exported JSON file.</p>
+          <p className="muted" style={{ margin: '2px 0 0' }}>Restore an exported JSON file. Series you already follow keep their reading position.</p>
           {msg && <span className="status-text" role="status">{msg}</span>}
         </div>
-        <label className="btn" style={{ cursor: busy ? 'default' : 'pointer', fontWeight: 500 }}>
+        <label className="btn" style={{ cursor: busy ? 'default' : 'pointer' }}>
           {busy ? 'Importing…' : 'Import JSON'}
-          <input type="file" accept="application/json,.json" onChange={onFile} disabled={busy} style={{ display: 'none' }} />
+          <input type="file" accept="application/json,.json" onChange={onFile} disabled={busy} className="sr-only" />
         </label>
       </div>
     </div>
@@ -213,7 +222,7 @@ export function SignOutButton() {
         <strong>Sign out</strong>
         <p className="muted" style={{ margin: '2px 0 0' }}>End your current session on this device.</p>
       </div>
-      <button type="button" className="danger" onClick={signOut} disabled={busy}>
+      <button type="button" onClick={signOut} disabled={busy}>
         {busy ? 'Signing out…' : 'Sign out'}
       </button>
     </div>

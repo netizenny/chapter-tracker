@@ -4,6 +4,7 @@ type ExportRow = {
   status: string;
   muted: boolean;
   notes: string;
+  last_read_position: number | null;
   series: { site_id: string; slug: string; title: string; type: 'manhwa' | 'novel' } | null;
 };
 
@@ -12,7 +13,7 @@ export async function GET() {
   if (!auth) return unauthorized();
   const { data, error } = await auth.supabase
     .from('follows')
-    .select('status, muted, notes, series(site_id, slug, title, type)')
+    .select('status, muted, notes, last_read_position, series(site_id, slug, title, type)')
     .eq('user_id', auth.user.id);
   if (error) {
     console.error('export follows error:', error);
@@ -29,6 +30,7 @@ export async function GET() {
       status: f.status ?? 'reading',
       muted: Boolean(f.muted),
       notes: f.notes ?? '',
+      last_read_position: f.last_read_position,
     }));
 
   return new Response(JSON.stringify({ version: 1, exported_at: new Date().toISOString(), follows }, null, 2), {

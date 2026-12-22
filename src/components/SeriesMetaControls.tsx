@@ -1,6 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { apiError } from '@/lib/api-error';
 import type { FollowStatus } from '@/lib/types';
 
 export function CheckNowButton({ seriesId }: { seriesId: string }) {
@@ -15,13 +16,13 @@ export function CheckNowButton({ seriesId }: { seriesId: string }) {
       const res = await fetch(`/api/series/${seriesId}/check`, { method: 'POST' });
       const body = await res.json().catch(() => null);
       if (res.ok) {
-        setStatus(body?.kind === 'blocked' ? 'Blocked in cloud (PC fallback)' : body?.kind === 'error' ? 'Source error' : 'Up to date');
+        setStatus(body?.kind === 'blocked' ? 'The site blocks this server' : body?.kind === 'error' ? 'The site did not answer' : 'Checked');
         router.refresh();
       } else if (res.status === 429 && body?.error === 'cooldown') {
         const mins = Math.max(1, Math.ceil((body.retryAfterSec ?? 60) / 60));
-        setStatus(`Checked recently — try in ${mins}m`);
+        setStatus(`Checked recently. Try again in ${mins} min.`);
       } else {
-        setStatus('Check failed');
+        setStatus(res.status === 400 ? 'This site is switched off.' : apiError(res, 'Check failed'));
       }
     } catch {
       setStatus('Check failed');
@@ -56,7 +57,8 @@ export function SeriesMetaControls({
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function save(patch: { status?: FollowStatus; muted?: boolean; notes?: string }, okText = 'Saved') {
+  // `revert` puts the control back when the change was not saved.
+  async function save(patch: { status?: FollowStatus; muted?: boolean; notes?: string }, okText: string, revert?: () => void) {
     setBusy(true);
     setMsg('Saving…');
     try {
@@ -69,8 +71,12 @@ export function SeriesMetaControls({
         setMsg(okText);
         router.refresh();
       } else {
-        setMsg('Failed to save');
+        setMsg(apiError(res, 'Not saved. Try again.'));
+        revert?.();
       }
+    } catch {
+      setMsg('No connection. Not saved.');
+      revert?.();
     } finally {
       setBusy(false);
     }
@@ -88,7 +94,7 @@ export function SeriesMetaControls({
             onChange={(e) => {
               const next = e.target.value as FollowStatus;
               setStatus(next);
-              save({ status: next }, 'Status saved');
+              save({ status: next }, 'Status saved', () => setStatus(status));
             }}
           >
             <option value="reading">Reading</option>
@@ -107,15 +113,16 @@ export function SeriesMetaControls({
             onChange={(e) => {
               const next = e.target.checked;
               setMuted(next);
-              save({ muted: next }, next ? 'Muted' : 'Unmuted');
+              save({ muted: next }, next ? 'Muted' : 'Unmuted', () => setMuted(!next));
             }}
           />
         </label>
       </div>
       <div className="notes-box">
+        <label htmlFor="note" className="faint">Note</label>
         <textarea
-          aria-label="Personal note"
-          placeholder="Personal note (e.g. stopped mid-arc, worth re-reading)…"
+          id="note"
+          placeholder="Stopped mid-arc, worth re-reading…"
           value={notes}
           maxLength={500}
           rows={2}

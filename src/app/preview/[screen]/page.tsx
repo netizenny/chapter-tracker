@@ -24,5 +24,5 @@ export default async function Preview({ params }: PageProps<'/preview/[screen]'>
   }[screen];
   if (!body) notFound();
   // In the real app layout.tsx renders the bar above <main>; here it sits inside the column.
-  return <><div style={{ margin: '-28px 0 28px' }}><TopBarView isAdmin /></div>{body}</>;
+  return <><div style={{ margin: '-28px calc(-1 * var(--edge)) 28px' }}><TopBarView isAdmin /></div>{body}</>;
 }

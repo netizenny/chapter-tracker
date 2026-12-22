@@ -21,8 +21,8 @@ function load() {
   }));
 }
 
-/** Cloudflare CAPTCHA. A token works once: remount with a new `key` to get another. `onToken` must be stable. */
-export function Turnstile({ onToken }: { onToken: (token: string | null) => void }) {
+/** Cloudflare CAPTCHA. A token works once: remount with a new `key` to get another. Both callbacks must be stable. */
+export function Turnstile({ onToken, onError }: { onToken: (token: string | null) => void; onError: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let id: string | undefined, gone = false;
@@ -30,10 +30,10 @@ export function Turnstile({ onToken }: { onToken: (token: string | null) => void
       if (gone || !box.current) return;
       id = window.turnstile!.render(box.current, {
         sitekey: TURNSTILE_SITE_KEY!, theme: 'dark',
-        callback: onToken, 'expired-callback': () => onToken(null), 'error-callback': () => onToken(null),
+        callback: onToken, 'expired-callback': () => onToken(null), 'error-callback': () => { onToken(null); onError(); },
       });
-    }).catch((e) => console.error(e));
+    }).catch((e) => { console.error(e); if (!gone) onError(); });
     return () => { gone = true; if (id) window.turnstile!.remove(id); };
-  }, [onToken]);
+  }, [onToken, onError]);
   return <div ref={box} />;
 }

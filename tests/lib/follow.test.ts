@@ -93,3 +93,22 @@ test('a new series whose source is blocked is not created', async () => {
   expect(r).toEqual({ ok: false, status: 502, error: 'source_unavailable' });
   expect(db.series).toHaveLength(0);
 });
+
+test('the type the site reports wins over the guess from a pasted link', async () => {
+  const { db, port } = setup();
+  const fetch = okFetch();
+  fetch.mockResolvedValue({ title: 'Solo', coverUrl: null, chapters: chapters(1), type: 'novel' });
+  await followSeries(port, USER, { siteId: 'asura', slug: 'solo', type: 'manhwa' }, { adapters: asura(fetch), http: async () => '', now: NOW });
+  expect(db.series[0].type).toBe('novel');
+});
+
+test('a backup restores the reading position, never past the newest chapter', async () => {
+  const run = async (lastRead: number | null) => {
+    const { port, follows } = setup();
+    await followSeries(port, USER, { siteId: 'asura', slug: 'solo', type: 'manhwa', startAt: 'latest', lastRead }, { adapters: asura(okFetch(3)), http: async () => '', now: NOW });
+    return follows[0].pos;
+  };
+  expect(await run(1)).toBe(1);
+  expect(await run(99)).toBe(2);
+  expect(await run(null)).toBeNull();
+});

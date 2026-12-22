@@ -4,14 +4,14 @@ import { createAdminClient } from '@/lib/supabase/admin';
 // POST unsubscribes: the button, or a mail client's one-click List-Unsubscribe.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const page = (body: string) =>
-  new Response(`<!doctype html><meta name="viewport" content="width=device-width"><title>Unsubscribe</title>
-<body style="font-family:system-ui;background:#101114;color:#e8e9ec;display:grid;place-content:center;min-height:90vh;text-align:center">${body}</body>`,
+  new Response(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Unsubscribe</title>
+<body style="font-family:system-ui;background:#000;color:#fff;display:grid;place-content:center;min-height:90vh;text-align:center">${body}</body>`,
     { headers: { 'content-type': 'text/html; charset=utf-8' } });
 
 export async function GET(req: Request) {
   const token = new URL(req.url).searchParams.get('token') ?? '';
   if (!UUID.test(token)) return page('<p>This unsubscribe link is not valid.</p>');
-  return page(`<p>Stop the daily chapter email?</p><form method="post"><input type="hidden" name="token" value="${token}"><button style="font:inherit;padding:.5rem 1rem">Unsubscribe</button></form>`);
+  return page(`<p>Stop the chapter digest emails?</p><form method="post"><input type="hidden" name="token" value="${token}"><button style="font:inherit;padding:.5rem 1rem">Unsubscribe</button></form>`);
 }
 
 export async function POST(req: Request) {

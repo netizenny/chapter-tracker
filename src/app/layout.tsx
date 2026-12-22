@@ -9,12 +9,13 @@ import './globals.css';
 const inter = Inter({ variable: '--font-inter', subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'Chapter Tracker',
+  title: { default: 'Chapter Tracker', template: '%s · Chapter Tracker' },
   description: 'New chapters from all your manhwa and novel sites in one list.',
   manifest: '/manifest.webmanifest',
   // Source CDNs block hotlinked covers by Referer; sending none also keeps this app's URL private.
   referrer: 'no-referrer',
-  appleWebApp: { capable: true, title: 'Chapters', statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: 'Chapters', statusBarStyle: 'black' },
+  icons: { apple: '/icons/192' },
 };
 export const viewport: Viewport = { themeColor: '#000000', width: 'device-width', initialScale: 1 };
 
@@ -30,9 +31,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
     <html lang="en" className={inter.variable}>
       <body>
-        <Suspense fallback={null}><TopBar /></Suspense>
+        <Suspense fallback={<div className="topbar"><div className="topbar-inner" /></div>}><TopBar /></Suspense>
         <main className="page">
-          <Suspense fallback={<div className="skeleton-page" aria-label="Loading"><div className="sk sk-title" /><div className="sk sk-row" /><div className="sk sk-row" /><div className="sk sk-row" /></div>}>{children}</Suspense>
+          <Suspense fallback={<div className="skeleton-page" role="status" aria-label="Loading"><div className="sk sk-title" /><div className="sk sk-row" /><div className="sk sk-row" /><div className="sk sk-row" /></div>}>{children}</Suspense>
         </main>
         <UndoToast />
       </body>

@@ -5,7 +5,8 @@ import { mangadex } from './mangadex';
 
 export type SearchResult = { slug: string; title: string; coverUrl: string | null; type: 'manhwa' | 'novel' };
 export type FetchedChapter = { sourceChapterId: string; label: string; path: string; publishedAt: string | null };
-export type FetchedSeries = { title: string; coverUrl: string | null; chapters: FetchedChapter[] };
+/** `type` is set only by sites that state it; otherwise the caller's guess stands. */
+export type FetchedSeries = { title: string; coverUrl: string | null; chapters: FetchedChapter[]; type?: 'manhwa' | 'novel' };
 
 export interface Adapter {
   siteId: string;

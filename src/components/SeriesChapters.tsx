@@ -37,7 +37,8 @@ export function SeriesChapters({
   }, [chapters, filter, unreadOnly, order, last]);
 
   function jumpToLastRead() {
-    document.getElementById('last-read-chapter')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById('last-read-chapter')?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'center' });
   }
 
   return (
@@ -56,12 +57,13 @@ export function SeriesChapters({
             onChange={(e) => setFilter(e.target.value)}
           />
           <button type="button" onClick={() => setUnreadOnly((v) => !v)} aria-pressed={unreadOnly}>
-            {unreadOnly ? 'Showing unread' : 'Unread only'}
+            Unread only
           </button>
-          <button type="button" onClick={() => setOrder((o) => (o === 'desc' ? 'asc' : 'desc'))}>
-            {order === 'desc' ? 'Newest first' : 'Oldest first'}
-          </button>
-          {lastReadPosition !== null && (
+          <select aria-label="Sort chapters" value={order} onChange={(e) => setOrder(e.target.value as 'desc' | 'asc')}>
+            <option value="desc">Newest first</option>
+            <option value="asc">Oldest first</option>
+          </select>
+          {shown.some((c) => c.position === lastReadPosition) && (
             <button type="button" className="text" onClick={jumpToLastRead}>Jump to last read</button>
           )}
         </div>
@@ -77,12 +79,12 @@ export function SeriesChapters({
             const isLast = c.position === lastReadPosition;
             return (
               <li key={c.id} id={isLast ? 'last-read-chapter' : undefined} className={read ? 'read' : undefined}>
-                {read ? <span /> : <span className="dot" aria-label="Unread" />}
+                {read ? <span /> : <span className="dot"><span className="sr-only">Unread</span></span>}
                 <ChapterLink seriesId={seriesId} position={c.position} href={chapterUrl(baseUrl, c.path)} label={c.label}>{c.label}</ChapterLink>
-                {c.published_at ? <time dateTime={c.published_at}>{c.published_at.slice(0, 10)}</time> : <span className="faint">—</span>}
+                {c.published_at ? <time dateTime={c.published_at}>{c.published_at.slice(0, 10)}</time> : <span className="no-date" />}
                 {isLast
                   ? <span className="pill here">Last read</span>
-                  : <SetPosition seriesId={seriesId} position={c.position} className="text here">Read up to here</SetPosition>}
+                  : <SetPosition seriesId={seriesId} position={c.position} label={c.label} className="text here" aria-label={`Read up to here: ${c.label}`}>Read up to here</SetPosition>}
               </li>
             );
           })}

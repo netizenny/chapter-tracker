@@ -12,7 +12,7 @@ export function TopBarView({ isAdmin }: { isAdmin: boolean }) {
       <div className="topbar-inner">
         <Brand />
         <nav aria-label="Main">
-          <Link href="/" className="wide" aria-current={cur('/')}>Library</Link>
+          <Link href="/" aria-current={cur('/')}>Library</Link>
           <Link href="/search" aria-current={cur('/search')}>Add series</Link>
           <Link href="/settings" aria-current={cur('/settings')}>Settings</Link>
           {isAdmin && <Link href="/admin" aria-current={cur('/admin')}>Admin</Link>}

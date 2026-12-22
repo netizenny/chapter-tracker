@@ -1,7 +1,10 @@
+import type { Metadata } from 'next';
 import { SearchView } from '@/components/views/SearchView';
 import { getUser } from '@/lib/auth';
 
 type FollowRef = { series_id: string; series: { site_id: string; slug: string } | null };
+
+export const metadata: Metadata = { title: 'Add series' };
 
 export default async function Search() {
   const auth = await getUser();

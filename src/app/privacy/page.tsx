@@ -1,11 +1,12 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-export const metadata: Metadata = { title: 'Privacy · Chapter Tracker' };
+export const metadata: Metadata = { title: 'Privacy' };
 
 export default function Privacy() {
   return (
     <article className="prose">
+      <p><Link href="/">Back to Chapter Tracker</Link></p>
       <h1>Privacy</h1>
       <p>Chapter Tracker keeps a list of the series you follow and tells you about new chapters. It shows no ads and uses no analytics.</p>
       <h2>What is stored</h2>

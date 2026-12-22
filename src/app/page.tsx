@@ -11,7 +11,7 @@ export default async function Dashboard({ searchParams }: PageProps<'/'>) {
   const { data, error } = await auth.supabase.from('dashboard').select('*');
   if (error) {
     console.error('dashboard load error:', error);
-    return <p className="error">Could not load your list. Try refreshing the page.</p>;
+    throw new Error('dashboard load failed');
   }
   const current = type === 'manhwa' || type === 'novel' ? type : 'all';
   return <LibraryView rows={data as DashboardRow[]} current={current} now={new Date()} />;
