@@ -31,6 +31,18 @@ test('a chapter missing from the source is marked removed and flagged', () => {
   expect(p.removedLastKnown).toBe(true);
 });
 
+test('a source that lists only its newest chapters removes nothing', () => {
+  const p = planChapterWrites([e('a', 0), e('b', 1)], [f('b'), f('c')], true);
+  expect(p).toMatchObject({ removedIds: [], removedLastKnown: false, newCount: 1 });
+  expect(p.upserts.find((u) => u.source_chapter_id === 'c')!.position).toBe(2);
+});
+
+test('an older chapter that slides back into a newest-only list is not new', () => {
+  const p = planChapterWrites([e('b', 0), e('c', 1)], [f('a'), f('b')], true);
+  expect(p.newCount).toBe(0);
+  expect(p.upserts.map((u) => u.source_chapter_id)).toEqual(['b']);
+});
+
 test('an already-removed chapter staying gone does not re-flag', () => {
   const p = planChapterWrites([e('a', 0), e('b', 1, true)], [f('a')]);
   expect(p.removedLastKnown).toBe(false);

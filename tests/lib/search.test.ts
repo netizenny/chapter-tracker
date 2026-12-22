@@ -4,7 +4,7 @@ import { BlockedError } from '@/lib/adapters/http';
 import { parseQuery, searchAll } from '@/lib/search';
 
 const site = (id: string) => ({ id, name: id, base_url: `https://${id}.test`, enabled: true });
-const adapter = (search: Adapter['search']): Adapter => ({ siteId: 'x', search, fetchSeries: async () => ({ title: '', coverUrl: null, chapters: [] }) });
+const adapter = (search?: Adapter['search']): Adapter => ({ siteId: 'x', search, fetchSeries: async () => ({ title: '', coverUrl: null, chapters: [] }) });
 
 test('query must be 1-100 chars after trimming', () => {
   expect(parseQuery('   ')).toBeNull();
@@ -51,6 +51,11 @@ test('disabled sites and sites without an adapter are left out', async () => {
     http: async () => '', adapters: { a: adapter(async () => []) , b: adapter(async () => []) },
   });
   expect(r.sites.map((s) => s.siteId)).toEqual(['a']);
+});
+
+test('a site whose adapter cannot search is left out instead of showing no matches', async () => {
+  const r = await searchAll([site('a')], 'solo', { http: async () => '', adapters: { a: adapter() } });
+  expect(r.sites).toEqual([]);
 });
 
 test('sanitizes unsafe coverUrl values in search results', async () => {

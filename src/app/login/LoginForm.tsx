@@ -127,7 +127,7 @@ export function LoginForm() {
     <section className="login">
       <div>
         <Brand href="/login" />
-        <p className="muted" style={{ margin: '10px 0 0' }}>New chapters from Asura Scans and MangaDex in one list. You read them on the original site.</p>
+        <p className="muted" style={{ margin: '10px 0 0' }}>New chapters from Asura Scans, MangaDex, WEBTOON, Tapas, Manta and Royal Road in one list. You read them on the original site.</p>
       </div>
       <form className="panel form" onSubmit={submit}>
         <h1>{title}</h1>

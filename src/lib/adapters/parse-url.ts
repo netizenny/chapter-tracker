@@ -1,6 +1,7 @@
 export type ParsedSeriesUrl = { siteId: string; slug: string; type: 'manhwa' | 'novel' };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ID = /^\d{1,12}$/;
 const SLUG = /^[\w-]{1,200}$/;
 
 function matchHost(host: string, domain: string): boolean {
@@ -40,6 +41,33 @@ export function parseSeriesUrl(raw: string): ParsedSeriesUrl | null {
   if (matchHost(host, 'mangadex.org')) {
     if (parts[0] === 'title' && parts[1] && UUID.test(parts[1])) {
       return { siteId: 'mangadex', slug: parts[1].toLowerCase(), type: 'manhwa' };
+    }
+    return null;
+  }
+
+  if (matchHost(host, 'webtoons.com')) {
+    const id = u.searchParams.get('title_no') ?? '';
+    if (parts[0] !== 'en' || !ID.test(id)) return null;
+    const canvas = parts[1] === 'canvas' || parts[1] === 'challenge';
+    return { siteId: 'webtoon', slug: canvas ? `canvas-${id}` : id, type: 'manhwa' };
+  }
+
+  if (matchHost(host, 'tapas.io')) {
+    if (parts[0] === 'series' && parts[1] && SLUG.test(parts[1])) {
+      return { siteId: 'tapas', slug: parts[1], type: 'manhwa' };
+    }
+    return null;
+  }
+
+  if (matchHost(host, 'manta.net')) {
+    const at = parts.indexOf('series');
+    const id = u.searchParams.get('seriesId') ?? parts[at + 1] ?? '';
+    return at >= 0 && ID.test(id) ? { siteId: 'manta', slug: id, type: 'manhwa' } : null;
+  }
+
+  if (matchHost(host, 'royalroad.com')) {
+    if (parts[0] === 'fiction' && ID.test(parts[1] ?? '')) {
+      return { siteId: 'royalroad', slug: parts[1], type: 'novel' };
     }
     return null;
   }

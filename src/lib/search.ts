@@ -19,11 +19,11 @@ export async function searchAll(
   query: string,
   deps: { adapters: Record<string, Adapter>; http: PoliteFetch; timeoutMs?: number },
 ): Promise<{ sites: SiteSearch[] }> {
-  const usable = sites.filter((s) => s.enabled && deps.adapters[s.id]);
+  const usable = sites.filter((s) => s.enabled && deps.adapters[s.id]?.search);
   const out = await Promise.all(
     usable.map(async (s): Promise<SiteSearch> => {
       try {
-        const results = (await Promise.race([deps.adapters[s.id].search(s.base_url, query, deps.http), timeout(deps.timeoutMs ?? 8000)]))
+        const results = (await Promise.race([deps.adapters[s.id].search!(s.base_url, query, deps.http), timeout(deps.timeoutMs ?? 8000)]))
           .map((r) => ({ ...r, coverUrl: sanitizeHttpsUrl(r.coverUrl) }));
         return { siteId: s.id, siteName: s.name, ok: true, results };
       } catch (e) {

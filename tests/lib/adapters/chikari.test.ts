@@ -31,7 +31,7 @@ test('fetchSeries pages through every chapter, oldest to newest', async () => {
 });
 
 test('search maps results and spots novels', async () => {
-  const r = await chikari.search(BASE, 's', stub);
+  const r = await chikari.search!(BASE, 's', stub);
   expect(r).toEqual([
     { slug: 'solo-leveling', title: 'Solo Leveling', type: 'manhwa', coverUrl: 'https://cdn.irakich.st/series/5/cover.webp' },
     { slug: 'some-novel', title: 'Some Novel', type: 'novel', coverUrl: null },

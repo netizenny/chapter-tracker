@@ -7,7 +7,7 @@ export class BlockedError extends Error {
   }
 }
 
-export type PoliteFetch = (url: string) => Promise<string>;
+export type PoliteFetch = (url: string, accept?: string) => Promise<string>;
 
 // Identify honestly: MangaDex's API rules forbid spoofed user agents.
 export const USER_AGENT = 'ChapterTracker/1.0';
@@ -38,14 +38,14 @@ export function createPoliteFetch(opts: { minGapMs?: number; maxConcurrent?: num
     h.waiters.shift()?.();
   }
 
-  return async (url) => {
+  return async (url, accept = 'application/json, text/html;q=0.9') => {
     const host = new URL(url).host;
     let h = hosts.get(host);
     if (!h) hosts.set(host, (h = { last: -Infinity, active: 0, waiters: [] }));
     await acquire(h);
     try {
       const res = await fetchImpl(url, {
-        headers: { 'User-Agent': USER_AGENT, Accept: 'application/json, text/html;q=0.9' },
+        headers: { 'User-Agent': USER_AGENT, Accept: accept },
         signal: AbortSignal.timeout(20_000),
       });
       const body = await res.text();

@@ -49,7 +49,7 @@ export async function applyResult(db: CheckerDb, series: Series, result: CheckRe
     await db.updateSeries(series.id, { last_checked_at: at, last_error: 'source returned an empty chapter list' });
     return;
   }
-  const plan = planChapterWrites(existing, result.chapters);
+  const plan = planChapterWrites(existing, result.chapters, result.partial);
   // If most known chapters vanish and as many new ones appear in one run, the site re-keyed its
   // chapters; writing that would mark the whole list unread and email it. Stop and surface it instead.
   const live = existing.filter((c) => !c.removed).length;

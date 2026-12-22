@@ -82,7 +82,7 @@ export function SearchView({
       <div className="title-row">
         <div>
           <h1>Add series</h1>
-          <p>Search Asura Scans and MangaDex by title, or paste a series link.</p>
+          <p>Search Asura Scans and MangaDex by title. For WEBTOON, Tapas, Manta and Royal Road, paste the series link.</p>
         </div>
       </div>
       <form onSubmit={(e) => e.preventDefault()} className="searchbar" role="search">
@@ -119,6 +119,7 @@ export function SearchView({
               <div>
                 <strong>{siteName(parsedUrl.siteId)} link</strong>
                 <p className="faint" style={{ marginTop: 2 }}>{parsedUrl.slug}</p>
+                {parsedUrl.siteId === 'royalroad' && <p className="faint" style={{ marginTop: 2 }}>Royal Road shares only its newest 10 chapters, so tracking starts from those.</p>}
                 {state && <span className="status-text" role="status">{state}</span>}
               </div>
               {existingId ? (
@@ -133,7 +134,7 @@ export function SearchView({
         );
       })()}
 
-      {unknownLink && <div className="panel empty section"><p>That is not a series link from Asura Scans or MangaDex.</p></div>}
+      {unknownLink && <div className="panel empty section"><p>That is not a series link from a supported site: Asura Scans, MangaDex, WEBTOON (English), Tapas, Manta or Royal Road.</p></div>}
       {msg._ && <p className="error" role="alert">{msg._}</p>}
       {!parsedUrl && !unknownLink && sites?.length === 0 && !msg._ && <div className="panel empty section"><p>No sites are switched on right now.</p></div>}
       {!parsedUrl && !unknownLink && sites?.map((s) => (

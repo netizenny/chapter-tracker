@@ -4,7 +4,7 @@ import { seriesStatus, type DashboardRow } from '@/lib/dashboard';
 import { ChapterLink } from './ChapterLink';
 import { CoverImage } from './CoverImage';
 
-const SITE = { asura: 'Asura Scans', reaper: 'Reaper Scans', chikari: 'Chikari', mangadex: 'MangaDex' } as Record<string, string>;
+const SITE = { asura: 'Asura Scans', reaper: 'Reaper Scans', chikari: 'Chikari', mangadex: 'MangaDex', manta: 'Manta', royalroad: 'Royal Road', tapas: 'Tapas', webtoon: 'WEBTOON' } as Record<string, string>;
 const STATUS_LABEL = { on_hold: 'On hold', completed: 'Completed', dropped: 'Dropped' } as Record<string, string>;
 export const siteName = (id: string) => SITE[id] ?? id;
 const RUN_MAX = 24;

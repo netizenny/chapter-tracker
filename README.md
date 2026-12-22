@@ -47,6 +47,10 @@ If you read manhwa or web novels across multiple sites, keeping track of which s
 | **Asura Scans** (`asurascans.com`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Tracks free releases automatically |
 | **chikari.moe** (`chikari.moe`) | ![Off](https://img.shields.io/badge/Off-6b7280?style=flat-square) | Adapter works, but the site blocks our cloud host (403) |
 | **MangaDex** (`mangadex.org`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Official JSON API with duplicate release deduplication |
+| **WEBTOON** (`webtoons.com`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Originals and CANVAS, English. Add by link: its robots.txt disallows search |
+| **Tapas** (`tapas.io`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Comics and novels. Add by link: its robots.txt disallows search. Counts locked episodes |
+| **Manta** (`manta.net`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Comics and novels. Add by link: no public search. Counts locked episodes |
+| **Royal Road** (`royalroad.com`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Novels. Add by link. RSS feed, so only the newest 10 chapters are known at first |
 | **Reaper Scans** (`reaperscans.com`) | ![Planned](https://img.shields.io/badge/Planned-6b7280?style=flat-square) | Awaiting a working domain & adapter |
 
 ---
@@ -77,7 +81,7 @@ npm run dev
 ### Architecture Overview
 
 - **Web App (`src/app/`, `src/components/`)**: Next.js App Router with Supabase Auth, Row Level Security (RLS), and `security_invoker` views (`dashboard`, `series_to_check`).
-- **Site Adapters (`src/lib/adapters/`)**: Modular adapters (`asura.ts`, `chikari.ts`, `mangadex.ts`) registered in `index.ts`, plus URL auto-detection in `parse-url.ts`. Polite per-host rate limiting and Cloudflare challenge detection live in `http.ts`.
+- **Site Adapters (`src/lib/adapters/`)**: Modular adapters (one file per site) registered in `index.ts`, plus URL auto-detection in `parse-url.ts`. Polite per-host rate limiting and Cloudflare challenge detection live in `http.ts`.
 - **Cloud Checker (`checker/run.ts --mode=cloud`)**: Scheduled every 2 hours via GitHub Actions (`.github/workflows/check.yml`); GitHub often starts scheduled runs hours late. Checks the least recently checked series first and removes series nobody has followed for a day. Supports optional `ADMIN_ALERT_EMAIL` failure alerts via Gmail SMTP or Resend when a site fails repeatedly with zero successes.
 - **Digest & Webhooks (`checker/digest.ts`)**: Scheduled hourly via GitHub Actions (`.github/workflows/digest.yml`); a digest missed because of a late run goes out on the next one. Run the workflow by hand with `send_test` to email `ADMIN_ALERT_EMAIL` a test. Sends daily or weekly emails via Gmail SMTP or Resend and optional Discord/Slack webhook notifications.
 - **PC Fallback (`checker/pc-task.ps1`)**: Optional Windows Scheduled Task that fetches cloud-blocked series from your PC using only `PC_CHECKER_TOKEN` (no database service key).

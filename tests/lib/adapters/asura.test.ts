@@ -33,7 +33,7 @@ test('premium and still-early-access chapters are left out', async () => {
 });
 
 test('search maps API results', async () => {
-  const r = await asura.search(BASE, 'bad born', stub());
+  const r = await asura.search!(BASE, 'bad born', stub());
   expect(r[0]).toEqual({
     slug: 'bad-born-blood', title: 'Bad Born Blood', type: 'manhwa',
     coverUrl: expect.stringMatching(/^https:\/\//),

@@ -19,7 +19,7 @@ test('mangadex search parses titles and cover URLs', async () => {
       ],
     });
   };
-  const results = await mangadex.search('https://mangadex.org', 'solo', http);
+  const results = await mangadex.search!('https://mangadex.org', 'solo', http);
   expect(results).toEqual([
     {
       slug: '11111111-1111-1111-1111-111111111111',

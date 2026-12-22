@@ -24,6 +24,19 @@ test('parses supported series URLs', () => {
   });
 });
 
+test('parses WEBTOON, Tapas, Manta and Royal Road links', () => {
+  const id = (u: string) => { const p = parseSeriesUrl(u); return p && `${p.siteId}/${p.slug}/${p.type}`; };
+  expect(id('https://www.webtoons.com/en/fantasy/tower-of-god/list?title_no=95')).toBe('webtoon/95/manhwa');
+  expect(id('https://m.webtoons.com/en/canvas/force-of-nature/list?title_no=385503')).toBe('webtoon/canvas-385503/manhwa');
+  expect(id('https://www.webtoons.com/fr/fantasy/tower-of-god/list?title_no=95')).toBeNull();
+  expect(id('https://tapas.io/series/solo-leveling-comic/info')).toBe('tapas/solo-leveling-comic/manhwa');
+  expect(id('https://manta.net/en/series/under-the-oak-tree?seriesId=1255')).toBe('manta/1255/manhwa');
+  expect(id('https://manta.net/series/1255')).toBe('manta/1255/manhwa');
+  expect(id('https://manta.net/en/series/under-the-oak-tree')).toBeNull();
+  expect(id('https://www.royalroad.com/fiction/21220/mother-of-learning')).toBe('royalroad/21220/novel');
+  expect(id('https://royalroad.com.evil.test/fiction/21220')).toBeNull();
+});
+
 test('returns null for plain text or unknown sites', () => {
   expect(parseSeriesUrl('omniscient reader')).toBeNull();
   expect(parseSeriesUrl('https://example.com/series/foo')).toBeNull();
