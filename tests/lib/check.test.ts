@@ -5,7 +5,7 @@ import { BlockedError, createPoliteFetch } from '@/lib/adapters/http';
 import { planChapterWrites, runCheck } from '@/lib/check';
 
 const f = (id: string): FetchedChapter => ({ sourceChapterId: id, label: `Ch ${id}`, path: `/c/${id}`, publishedAt: null });
-const e = (id: string, position: number, removed = false, is_backfill = false) => ({ source_chapter_id: id, position, removed, is_backfill });
+const e = (id: string, position: number, removed = false, is_backfill = false) => ({ source_chapter_id: id, label: `Ch ${id}`, position, removed, is_backfill });
 
 test('first fetch is all backfill and counts as nothing new', () => {
   const p = planChapterWrites([], [f('a'), f('b'), f('c')]);
@@ -93,4 +93,23 @@ test('existing backfill chapters stay backfill on later checks', () => {
 test('chapter paths that are not site-relative are dropped', () => {
   const bad = [{ ...f('x'), path: '//evil.test/x' }, { ...f('y'), path: 'https://evil.test/y' }, f('a')];
   expect(planChapterWrites([], bad).upserts.map((u) => u.source_chapter_id)).toEqual(['a']);
+});
+
+test('a re-upload under a new id takes over the position and is not new', () => {
+  const known = [{ ...e('1-A', 0), label: 'Chapter 1' }, { ...e('2-A', 1), label: 'Chapter 2' }];
+  const again = { ...f('1-B'), label: 'Chapter 1' }, two = { ...f('2-A'), label: 'Chapter 2' };
+  const p = planChapterWrites(known, [again, two]);
+  expect(p).toMatchObject({ newCount: 0, removedIds: ['1-A'], removedLastKnown: false });
+  expect(p.upserts[0]).toMatchObject({ source_chapter_id: '1-B', position: 0, is_backfill: true });
+
+  // The first upload comes back: still nothing new and nothing lost.
+  const back = planChapterWrites([{ ...known[0], removed: true }, known[1], { ...e('1-B', 0), label: 'Chapter 1' }], [{ ...f('1-A'), label: 'Chapter 1' }, two]);
+  expect(back).toMatchObject({ newCount: 0, removedIds: ['1-B'], removedLastKnown: false });
+});
+
+test('a same-named chapter is still new when the label has no number or the list is newest-only', () => {
+  const notice = planChapterWrites([{ ...e('a', 0), label: 'Notice' }], [{ ...f('b'), label: 'Notice' }]);
+  expect(notice).toMatchObject({ newCount: 1, removedLastKnown: true });
+  const partial = planChapterWrites([{ ...e('a', 0), label: 'Chapter 1' }, e('z', 1)], [f('z'), { ...f('b'), label: 'Chapter 1' }], true);
+  expect(partial.newCount).toBe(1);
 });

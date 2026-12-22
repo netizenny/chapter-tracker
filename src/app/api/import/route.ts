@@ -40,10 +40,6 @@ export async function POST(req: Request) {
     const lastRead = pos === null || pos === -1 ? null : Number.isInteger(pos) && (pos as number) >= 0 ? (pos as number) : undefined;
     const out = await followSeries(db, auth.user.id, { siteId, slug, type, startAt: 'latest', lastRead }, { adapters, http });
     if (!out.ok) {
-      if (out.error === 'follow_cap_reached') {
-        errors.push('Follow cap (100) reached; remaining entries skipped.');
-        break;
-      }
       errors.push(`${siteId}/${slug}: ${out.error}`);
       continue;
     }

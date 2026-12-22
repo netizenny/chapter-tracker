@@ -170,3 +170,15 @@ test('purge removes only old unfollowed series and is closed to signed-in users'
   expect(left).toEqual([followed, fresh].sort());
   expect((await db.query('select 1 from chapters')).rows).toHaveLength(0);
 });
+
+test('turning digests back on starts from now; other saves keep the last digest time', async () => {
+  const old = '2020-01-01T00:00:00.000Z';
+  const last = async () => new Date((await db.query<{ t: string }>('select last_digest_at as t from user_settings where user_id = $1', [A])).rows[0].t);
+  await db.query('insert into user_settings(user_id, email_enabled, last_digest_at) values ($1, true, $2)', [A, old]);
+  await asUser(A, () => db.query('update user_settings set digest_hour = 9 where user_id = $1', [A]));
+  expect((await last()).toISOString()).toBe(old);
+  await asUser(A, () => db.query('update user_settings set email_enabled = false where user_id = $1', [A]));
+  expect((await last()).toISOString()).toBe(old);
+  await asUser(A, () => db.query('update user_settings set email_enabled = true where user_id = $1', [A]));
+  expect(Date.now() - (await last()).getTime()).toBeLessThan(60_000);
+});

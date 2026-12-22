@@ -1,6 +1,6 @@
 // Hourly digest job (GitHub Actions). Sends each due user one email listing new chapters; skips users with nothing new.
 import { createClient } from '@supabase/supabase-js';
-import { digestItems, isDigestDue, renderDigest, renderWebhookText } from '../src/lib/digest';
+import { digestItems, isDigestDue, renderDigest, renderWebhookText, webhookBody } from '../src/lib/digest';
 import { createMailer } from '../src/lib/mailer';
 import type { Chapter, Series, UserSettings } from '../src/lib/types';
 import { isSafeWebhookUrl } from '../src/lib/url';
@@ -80,7 +80,7 @@ async function main() {
               method: 'POST',
               redirect: 'error',
               headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ content: renderWebhookText(items, baseUrls) }),
+              body: webhookBody(s.webhook_url, renderWebhookText(items, baseUrls)),
               signal: AbortSignal.timeout(10_000),
             });
             if (!wh.ok) console.error(`webhook returned HTTP ${wh.status} for ${s.user_id}`);

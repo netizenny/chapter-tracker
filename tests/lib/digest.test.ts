@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { digestItems, isDigestDue, renderDigest, renderWebhookText } from '@/lib/digest';
+import { digestItems, isDigestDue, renderDigest, renderWebhookText, webhookBody } from '@/lib/digest';
 import type { Chapter, Series } from '@/lib/types';
 
 const s = (over: Partial<Parameters<typeof isDigestDue>[0]> = {}) =>
@@ -101,4 +101,9 @@ test('a weekly digest missed on its day goes out on the next run, not a week lat
   expect(isDigestDue(u, new Date('2026-04-05T20:50:00Z'))).toBe(false); // Sunday, before the hour
   expect(isDigestDue(u, new Date('2026-04-06T05:00:00Z'))).toBe(true); // Monday
   expect(isDigestDue({ ...u, last_digest_at: '2026-04-06T05:00:00Z' }, new Date('2026-04-11T23:00:00Z'))).toBe(false);
+});
+
+test('webhookBody uses the field each service reads', () => {
+  expect(JSON.parse(webhookBody('https://discord.com/api/webhooks/1/a', '**A & B**'))).toEqual({ content: '**A & B**' });
+  expect(JSON.parse(webhookBody('https://hooks.slack.com/services/T/B/x', '**A & <B>**'))).toEqual({ text: '*A &amp; &lt;B&gt;*' });
 });

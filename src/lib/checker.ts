@@ -11,7 +11,7 @@ export type SeriesRow = Series & { base_url: string; site_enabled: boolean; foll
 export interface CheckerDb {
   allSeries(): Promise<SeriesRow[]>;
   getSeries(id: string): Promise<SeriesRow | null>;
-  existingChapters(seriesId: string): Promise<Pick<Chapter, 'source_chapter_id' | 'position' | 'removed' | 'is_backfill'>[]>;
+  existingChapters(seriesId: string): Promise<Pick<Chapter, 'source_chapter_id' | 'label' | 'position' | 'removed' | 'is_backfill'>[]>;
   upsertChapters(seriesId: string, rows: ChapterUpsert[]): Promise<void>;
   markRemoved(seriesId: string, sourceChapterIds: string[]): Promise<void>;
   updateSeries(seriesId: string, patch: Partial<Series>): Promise<void>;
@@ -53,7 +53,7 @@ export async function applyResult(db: CheckerDb, series: Series, result: CheckRe
   // If most known chapters vanish and as many new ones appear in one run, the site re-keyed its
   // chapters; writing that would mark the whole list unread and email it. Stop and surface it instead.
   const live = existing.filter((c) => !c.removed).length;
-  if (live >= 10 && plan.removedIds.length > live / 2 && plan.newCount > live / 2) {
+  if (live >= 10 && plan.removedIds.length > live / 2 && plan.newCount + plan.replacedCount > live / 2) {
     await db.updateSeries(series.id, { last_checked_at: at, last_error: 'chapter ids changed on the source; check the adapter' });
     return;
   }

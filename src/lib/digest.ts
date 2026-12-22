@@ -65,7 +65,13 @@ ${items.map((i) => `<h3 style="margin:16px 0 4px">${esc(i.series.title)}</h3>
   return { subject, html, text };
 }
 
-/** Concise Discord/Slack-compatible webhook message listing new chapters. */
+/** Request body for a webhook. Slack wants `text`, single-star bold and escaped &<>; Discord wants `content`. */
+export function webhookBody(url: string, message: string): string {
+  if (new URL(url).hostname !== 'hooks.slack.com') return JSON.stringify({ content: message });
+  return JSON.stringify({ text: message.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replaceAll('**', '*') });
+}
+
+/** Concise webhook message listing new chapters. */
 export function renderWebhookText(items: DigestItem[], baseUrls: Record<string, string>): string {
   const total = items.reduce((n, i) => n + i.newChapters.length, 0);
   const header = `**${total} new chapter${total === 1 ? '' : 's'} in ${items.length} series**`;

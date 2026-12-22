@@ -44,3 +44,10 @@ test('chapterUrl rebuilds links on a new domain', () => {
   expect(chapterUrl('https://new-domain.com', '/comics/x/chapter/5')).toBe('https://new-domain.com/comics/x/chapter/5');
   expect(chapterUrl('https://new-domain.com/', '/comics/x/chapter/5')).toBe('https://new-domain.com/comics/x/chapter/5');
 });
+
+test('fetchSeries also reads a series wrapped in data', async () => {
+  const wrapped = JSON.stringify({ data: JSON.parse(fx('series.json')) });
+  const http = async (url: string) => (url.endsWith('/chapters') ? fx('chapters.json') : wrapped);
+  expect(await asura.fetchSeries(BASE, 'bad-born-blood', http)).toEqual(await asura.fetchSeries(BASE, 'bad-born-blood', stub()));
+  await expect(asura.fetchSeries(BASE, 'x', async () => '{}')).rejects.toThrow('not understood');
+});

@@ -42,8 +42,9 @@ export async function followSeries(
   let series = await db.findSeries(site.id, input.slug);
   // Check the follow cap before fetching or writing the shared catalog so a capped user
   // cannot trigger outbound requests or populate unfollowed series/chapter rows.
-  const already = series ? await db.isFollowing(userId, series.id) : false;
-  if (!already && (await db.countFollows(userId)) >= FOLLOW_CAP) {
+  // Already following needs no insert, which the cap trigger would refuse at exactly 100.
+  if (series && (await db.isFollowing(userId, series.id))) return { ok: true, seriesId: series.id };
+  if ((await db.countFollows(userId)) >= FOLLOW_CAP) {
     return { ok: false, status: 409, error: 'follow_cap_reached' };
   }
 

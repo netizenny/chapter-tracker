@@ -112,3 +112,13 @@ test('a backup restores the reading position, never past the newest chapter', as
   expect(await run(99)).toBe(2);
   expect(await run(null)).toBeNull();
 });
+
+test('a series already followed is fine at the cap, without an insert or a fetch', async () => {
+  const { db, port, follows } = setup({ capped: true, followCount: FOLLOW_CAP });
+  const s = await port.createSeries({ site_id: 'asura', slug: 'solo', title: 'Solo', cover_url: null, type: 'manhwa' });
+  follows.push({ userId: USER, seriesId: s.id, pos: 1 });
+  const fetch = okFetch();
+  expect(await followSeries(port, USER, { siteId: 'asura', slug: 'solo', type: 'manhwa' }, { adapters: asura(fetch), http: async () => '', now: NOW })).toEqual({ ok: true, seriesId: db.series[0].id });
+  expect(fetch).not.toHaveBeenCalled();
+  expect(follows).toEqual([{ userId: USER, seriesId: s.id, pos: 1 }]);
+});

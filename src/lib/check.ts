@@ -28,7 +28,7 @@ export type ChapterUpsert = {
   removed: boolean;
 };
 
-type Existing = Pick<Chapter, 'source_chapter_id' | 'position' | 'removed' | 'is_backfill'>;
+type Existing = Pick<Chapter, 'source_chapter_id' | 'label' | 'position' | 'removed' | 'is_backfill'>;
 
 // Positions are stable: a known chapter keeps its position forever and new ones go after the
 // highest position ever used, so a reader's last-read position never points at a different chapter.
@@ -37,8 +37,13 @@ export function planChapterWrites(existing: Existing[], fetched: FetchedChapter[
   const firstFetch = existing.length === 0;
   const known = new Map(existing.map((e) => [e.source_chapter_id, e]));
   const seen = new Set<string>();
+  // A new id with the numbered label of a chapter that is gone is the same chapter re-uploaded (on MangaDex, by
+  // another group): it takes over that position and is not new. A newest-only list cannot tell what is gone.
+  const fetchedIds = new Set(fetched.map((c) => c.sourceChapterId));
+  const goneByLabel = new Map(partial ? [] : existing.filter((e) => /\d/.test(e.label) && !fetchedIds.has(e.source_chapter_id)).map((e) => [e.label, e]));
   let next = existing.reduce((m, e) => Math.max(m, e.position), -1) + 1;
   let newCount = 0;
+  let replacedCount = 0;
 
   // When a chapter is deleted, a newest-only list reaches back to an older one: that is not a new chapter.
   const firstKnown = partial ? fetched.findIndex((c) => known.has(c.sourceChapterId)) : 0;
@@ -48,18 +53,23 @@ export function planChapterWrites(existing: Existing[], fetched: FetchedChapter[
   const upserts: ChapterUpsert[] = safe.map((c) => {
     seen.add(c.sourceChapterId);
     const old = known.get(c.sourceChapterId);
-    if (!old && !firstFetch) newCount++;
+    const replaced = old ? undefined : goneByLabel.get(c.label);
+    if (replaced) {
+      goneByLabel.delete(c.label); // a second chapter with this label is a real new one
+      replacedCount++;
+    } else if (!old && !firstFetch) newCount++;
     return {
       source_chapter_id: c.sourceChapterId,
       label: c.label,
       path: c.path,
-      position: old ? old.position : next++,
+      position: (old ?? replaced)?.position ?? next++,
       published_at: c.publishedAt,
-      is_backfill: old ? old.is_backfill : firstFetch,
+      is_backfill: old ? old.is_backfill : firstFetch || Boolean(replaced),
       removed: false,
     };
   });
 
   const gone = partial ? [] : existing.filter((e) => !seen.has(e.source_chapter_id) && !e.removed);
-  return { upserts, removedIds: gone.map((e) => e.source_chapter_id), newCount, removedLastKnown: gone.length > 0 };
+  const filled = new Set(upserts.map((u) => u.position));
+  return { upserts, removedIds: gone.map((e) => e.source_chapter_id), newCount, replacedCount, removedLastKnown: gone.some((e) => !filled.has(e.position)) };
 }

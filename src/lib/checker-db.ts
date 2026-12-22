@@ -26,8 +26,8 @@ export function supabaseCheckerDb(sb: SupabaseClient): CheckerDb {
       const out: Awaited<ReturnType<CheckerDb['existingChapters']>> = [];
       for (let from = 0; ; from += PAGE) {
         const page = must(
-          await sb.from('chapters').select('source_chapter_id, position, removed, is_backfill')
-            .eq('series_id', seriesId).order('position').range(from, from + PAGE - 1),
+          await sb.from('chapters').select('source_chapter_id, label, position, removed, is_backfill')
+            .eq('series_id', seriesId).order('position').order('id').range(from, from + PAGE - 1),
         ) ?? [];
         out.push(...page);
         if (page.length < PAGE) return out;

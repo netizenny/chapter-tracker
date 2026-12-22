@@ -16,7 +16,10 @@ export const asura: Adapter = {
 
   async fetchSeries(baseUrl, slug, http) {
     const api = (p: string) => new URL(`/api/series/${encodeURIComponent(slug)}${p}`, baseUrl).toString();
-    const series: ApiSeries = JSON.parse(await http(api(''))).series;
+    // The API answers some series as {series} and others as {data: {series}}.
+    const body = JSON.parse(await http(api(''))) as { series?: ApiSeries; data?: { series?: ApiSeries } };
+    const series = body.series ?? body.data?.series;
+    if (!series) throw new Error('Asura series answer not understood');
     const list: ApiChapter[] = JSON.parse(await http(api('/chapters'))).data;
     const now = Date.now();
     const chapters: FetchedChapter[] = list
