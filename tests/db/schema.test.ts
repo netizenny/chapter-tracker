@@ -29,7 +29,7 @@ test('seeds launch sites with mangadex and asura enabled', async () => {
   const { rows } = await db.query<{ id: string; enabled: boolean }>('select id, enabled from sites order by id');
   expect(rows).toEqual([
     { id: 'asura', enabled: true }, { id: 'chikari', enabled: false }, { id: 'mangadex', enabled: true }, { id: 'manta', enabled: true },
-    { id: 'reaper', enabled: false }, { id: 'royalroad', enabled: true }, { id: 'tapas', enabled: true }, { id: 'webtoon', enabled: true },
+    { id: 'reaper', enabled: false }, { id: 'royalroad', enabled: true }, { id: 'tapas', enabled: true }, { id: 'vortex', enabled: true }, { id: 'webtoon', enabled: true },
   ]);
 });
 

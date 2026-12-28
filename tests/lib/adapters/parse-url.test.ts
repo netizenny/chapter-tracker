@@ -37,6 +37,13 @@ test('parses WEBTOON, Tapas, Manta and Royal Road links', () => {
   expect(id('https://royalroad.com.evil.test/fiction/21220')).toBeNull();
 });
 
+test('parses Vortex Scans series and chapter links', () => {
+  const vortex = { siteId: 'vortex', slug: 'i-am-the-fated-villain', type: 'manhwa' };
+  expect(parseSeriesUrl('https://vortexscans.org/series/i-am-the-fated-villain')).toEqual(vortex);
+  expect(parseSeriesUrl('https://vortexscans.com/series/i-am-the-fated-villain/chapter-379')).toEqual(vortex);
+  expect(parseSeriesUrl('https://vortexscans.org/series')).toBeNull();
+});
+
 test('returns null for plain text or unknown sites', () => {
   expect(parseSeriesUrl('omniscient reader')).toBeNull();
   expect(parseSeriesUrl('https://example.com/series/foo')).toBeNull();

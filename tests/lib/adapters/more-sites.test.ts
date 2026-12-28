@@ -86,3 +86,21 @@ test('royal road reads its feed oldest first and says it is partial', async () =
     { sourceChapterId: '8', label: '2. Next', path: '/fiction/chapter/8', publishedAt: '2023-07-07T17:47:41.000Z' },
   ]);
 });
+
+const vortexChapter = (id: number, n: number, title: string, day: string) =>
+  `$R[${id}]={id:${id},slug:"chapter-${n}",number:${n},title:${title},chapterStatus:"PUBLIC",featuredImage:"",createdAt:"2026-12-${day}T00:00:00.000Z",isLocked:!0}`;
+const vortexPage = (total: number) => `<script>post:$R[1]={id:9,slug:"a",postTitle:"A \\"B\\" \\x3C3",postContent:"x",featuredImage:"https://c.test/a.png",seriesType:"NOVEL"},initialChapters:$R[2]=[`
+  + [vortexChapter(12, 2, '"It\\x27s {on}"', '13'), vortexChapter(11, 1.5, 'null', '14'), vortexChapter(10, 1, '""', '15')].join(',')
+  + `],totalChapterCount:${total},recommendations:$R[3]=[$R[4]={id:7,slug:"z",postTitle:"Z",featuredImage:"https://c.test/z.png",seriesType:"MANHWA",chapters:[${vortexChapter(99, 9, '""', '16')}]}]</script>`;
+
+test('vortex orders chapters by number and ignores recommended series', async () => {
+  const s = await adapters.vortex.fetchSeries('https://vortexscans.org', 'a', from({ 'https://vortexscans.org/series/a': vortexPage(3) }));
+  expect(s).toMatchObject({ title: 'A "B" <3', type: 'novel', coverUrl: 'https://c.test/a.png' });
+  expect(s.chapters.map((c) => c.label)).toEqual(['Chapter 1', 'Chapter 1.5', "Chapter 2: It's {on}"]);
+  expect(s.chapters[0]).toEqual({ sourceChapterId: '10', label: 'Chapter 1', path: '/series/a/chapter-1', publishedAt: '2026-12-15T00:00:00.000Z' });
+});
+
+test('vortex refuses a cut-off list or a changed page', async () => {
+  await expect(adapters.vortex.fetchSeries('https://vortexscans.org', 'a', from({ 'https://vortexscans.org/series/a': vortexPage(4) }))).rejects.toThrow('3 of 4');
+  await expect(adapters.vortex.fetchSeries('https://vortexscans.org', 'a', from({ 'https://vortexscans.org/series/a': '<html></html>' }))).rejects.toThrow('not understood');
+});

@@ -45,6 +45,13 @@ export function parseSeriesUrl(raw: string): ParsedSeriesUrl | null {
     return null;
   }
 
+  if (matchHost(host, 'vortexscans.org') || matchHost(host, 'vortexscans.com')) {
+    if (parts[0] === 'series' && parts[1] && SLUG.test(parts[1])) {
+      return { siteId: 'vortex', slug: parts[1], type: 'manhwa' };
+    }
+    return null;
+  }
+
   if (matchHost(host, 'webtoons.com')) {
     const id = u.searchParams.get('title_no') ?? '';
     if (parts[0] !== 'en' || !ID.test(id)) return null;

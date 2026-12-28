@@ -5,6 +5,7 @@ import { mangadex } from './mangadex';
 import { manta } from './manta';
 import { royalroad } from './royalroad';
 import { tapas } from './tapas';
+import { vortex } from './vortex';
 import { webtoon } from './webtoon';
 
 export type SearchResult = { slug: string; title: string; coverUrl: string | null; type: 'manhwa' | 'novel' };
@@ -22,7 +23,7 @@ export interface Adapter {
 }
 
 // Reaper is not written yet (site down); its sites row stays disabled.
-export const adapters: Record<string, Adapter> = { asura, chikari, mangadex, manta, royalroad, tapas, webtoon };
+export const adapters: Record<string, Adapter> = { asura, chikari, mangadex, manta, royalroad, tapas, vortex, webtoon };
 
 export function chapterUrl(baseUrl: string, path: string): string {
   return new URL(path, baseUrl).toString();

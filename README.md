@@ -51,6 +51,7 @@ If you read manhwa or web novels across multiple sites, keeping track of which s
 | **Tapas** (`tapas.io`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Comics and novels. Add by link: its robots.txt disallows search. Counts locked episodes |
 | **Manta** (`manta.net`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Comics and novels. Add by link: no public search. Counts locked episodes |
 | **Royal Road** (`royalroad.com`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Novels. Add by link. RSS feed, so only the newest 10 chapters are known at first |
+| **Vortex Scans** (`vortexscans.org`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Comics and novels. Add by link: its API refuses automated requests. Counts locked chapters |
 | **Reaper Scans** (`reaperscans.com`) | ![Planned](https://img.shields.io/badge/Planned-6b7280?style=flat-square) | Awaiting a working domain & adapter |
 
 ---
@@ -83,7 +84,7 @@ npm run dev
 - **Web App (`src/app/`, `src/components/`)**: Next.js App Router with Supabase Auth, Row Level Security (RLS), and `security_invoker` views (`dashboard`, `series_to_check`).
 - **Site Adapters (`src/lib/adapters/`)**: Modular adapters (one file per site) registered in `index.ts`, plus URL auto-detection in `parse-url.ts`. Polite per-host rate limiting and Cloudflare challenge detection live in `http.ts`.
 - **Cloud Checker (`checker/run.ts --mode=cloud`)**: Scheduled every 2 hours via GitHub Actions (`.github/workflows/check.yml`); GitHub often starts scheduled runs hours late. Checks the least recently checked series first and removes series nobody has followed for a day. Supports optional `ADMIN_ALERT_EMAIL` failure alerts via Gmail SMTP or Resend when a site fails repeatedly with zero successes.
-- **Digest & Webhooks (`checker/digest.ts`)**: Scheduled hourly via GitHub Actions (`.github/workflows/digest.yml`); a digest missed because of a late run goes out on the next one. Run the workflow by hand with `send_test` to email `ADMIN_ALERT_EMAIL` a test. Sends daily or weekly emails via Gmail SMTP or Resend and optional Discord/Slack webhook notifications.
+- **Digest & Webhooks (`checker/digest.ts`)**: Runs after every chapter check, and hourly, via GitHub Actions (`.github/workflows/digest.yml`); a digest missed because of a late run goes out on the next one. Run the workflow by hand with `send_test` to email `ADMIN_ALERT_EMAIL` a test. Sends daily or weekly emails via Gmail SMTP or Resend and optional Discord/Slack webhook notifications.
 - **PC Fallback (`checker/pc-task.ps1`)**: Optional Windows Scheduled Task that fetches cloud-blocked series from your PC using only `PC_CHECKER_TOKEN` (no database service key).
 
 ### Deploying Your Own Instance
