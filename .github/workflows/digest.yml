@@ -2,6 +2,10 @@ name: send-digests
 on:
   schedule:
     - cron: '37 * * * *'
+  # Also right after each chapter check, so new chapters do not wait for the next hourly run.
+  workflow_run:
+    workflows: [check-updates]
+    types: [completed]
   workflow_dispatch:
     inputs:
       send_test:
