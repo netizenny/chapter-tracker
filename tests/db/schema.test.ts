@@ -182,3 +182,35 @@ test('turning digests back on starts from now; other saves keep the last digest 
   await asUser(A, () => db.query('update user_settings set email_enabled = true where user_id = $1', [A]));
   expect(Date.now() - (await last()).getTime()).toBeLessThan(60_000);
 });
+
+test('timer.sql starts a check only in a digest hour', async () => {
+  // Stand-ins for the Supabase extensions: schedule() keeps the command, http_post() records the call.
+  await db.exec(`
+    create schema cron; create schema net; create schema vault;
+    create table cron.job(command text); create table net.calls(url text, headers jsonb);
+    create table vault.decrypted_secrets(name text, decrypted_secret text);
+    create function cron.schedule(text, text, command text) returns void language sql as 'insert into cron.job values (command)';
+    create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns void language sql as 'insert into net.calls values (url, headers)';
+  `);
+  await db.exec(readFileSync('supabase/timer.sql', 'utf8').replace(/^create extension.*$/gm, ''));
+  const { rows: [{ command }] } = await db.query<{ command: string }>('select command from cron.job');
+  const calls = async (settings: string) => {
+    await db.exec(`truncate net.calls; delete from user_settings;
+      insert into user_settings(user_id, email_enabled, timezone, digest_hour, digest_frequency, digest_day)
+      select '${A}', v.* from (select ${settings} from (select now() at time zone 'Asia/Kolkata' as k, now() at time zone 'UTC' as u) t) v;`);
+    await db.exec(command);
+    return (await db.query<{ headers: Record<string, string> }>('select headers from net.calls')).rows;
+  };
+  const hour = (t: string, plus = 0) => `((extract(hour from ${t})::int + ${plus}) % 24)`;
+  const dow = (plus = 0) => `((extract(dow from k)::int + ${plus}) % 7)`;
+
+  expect(await calls(`true, 'Asia/Kolkata', ${hour('k')}, 'daily', 0`)).toHaveLength(0); // no token stored yet
+  await db.exec(`insert into vault.decrypted_secrets values ('github_actions_token', 'tok')`);
+  const [call] = await calls(`true, 'Asia/Kolkata', ${hour('k')}, 'daily', 0`);
+  expect(call.headers.Authorization).toBe('Bearer tok');
+  expect(await calls(`true, 'Asia/Kolkata', ${hour('k', 1)}, 'daily', 0`)).toHaveLength(0);
+  expect(await calls(`false, 'Asia/Kolkata', ${hour('k')}, 'daily', 0`)).toHaveLength(0);
+  expect(await calls(`true, 'Asia/Kolkata', ${hour('k')}, 'weekly', ${dow()}`)).toHaveLength(1);
+  expect(await calls(`true, 'Asia/Kolkata', ${hour('k')}, 'weekly', ${dow(1)}`)).toHaveLength(0);
+  expect(await calls(`true, 'Not/AZone', ${hour('u')}, 'daily', 0`)).toHaveLength(1);
+});

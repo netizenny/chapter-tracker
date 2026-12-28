@@ -108,7 +108,11 @@ npm run dev
    - **Resend (optional alternative):** `RESEND_API_KEY` and `RESEND_FROM` (requires a verified domain to email other accounts).
    - For public multi-user deployments, prefer a dedicated sending account or verified Resend domain over a personal Gmail account to avoid exposing your personal address and hitting Gmail's ~500/day sending limit.
 6. **Email auth (Supabase SMTP)** — For sending signup confirmation codes to other users, configure custom SMTP in Supabase using either Gmail (`smtp.gmail.com`, port `465`, user = your Gmail, password = your App Password) or Resend (`smtp.resend.com`, port `465`, user `resend`, password = your Resend API key).
-7. **PC fallback (optional)** — Create `.env.pc` in the repo root with `APP_URL` and `PC_CHECKER_TOKEN`, then run:
+7. **On-time emails (optional)** — GitHub starts scheduled runs hours late. A Supabase timer can start the check at each reader's digest hour instead:
+   - Create a GitHub fine-grained token for this repository only, with the **Actions: Read and write** permission.
+   - Save it in Supabase Vault with the name `github_actions_token`.
+   - Set your repository in the URL in `supabase/timer.sql`, then run that file in the SQL Editor.
+8. **PC fallback (optional)** — Create `.env.pc` in the repo root with `APP_URL` and `PC_CHECKER_TOKEN`, then run:
    ```powershell
    powershell -ExecutionPolicy Bypass -File checker/pc-task.ps1
    ```
