@@ -1,8 +1,9 @@
 import { decodeEntities, metaContent } from './html';
 import type { Adapter, FetchedChapter } from './index';
+import { searchSitemap } from './sitemap';
 
 // Tapas serves its episode list as HTML inside JSON, 20 at a time (it rejects larger pages).
-// No search: robots.txt disallows it. Locked episodes are listed too.
+// Search uses the sitemap: robots.txt disallows the site's own. Locked episodes are listed too.
 // shortcut: every check rereads the whole list (about 30 s for 570 episodes), read only the newest pages if runs get too long.
 type EpisodePage = { data: { pagination: { has_next: boolean }; body: string } };
 const MAX_PAGES = 150; // 3000 episodes; stops a bad `has_next` from looping forever
@@ -11,6 +12,16 @@ const text = (html: string, cls: string) => decodeEntities(html.match(new RegExp
 
 export const tapas: Adapter = {
   siteId: 'tapas',
+
+  search(baseUrl, query, http) {
+    return searchSitemap('tapas', query, http, async () => {
+      const read = async (type: 'manhwa' | 'novel', file: string) => {
+        const xml = await http(new URL(file, baseUrl).toString(), 'application/xml');
+        return [...xml.matchAll(/<loc>[^<]*\/series\/([\w-]+)<\/loc>/g)].map(([, slug]) => ({ slug, name: slug, type }));
+      };
+      return (await Promise.all([read('novel', '/sitemap-novel.xml'), read('manhwa', '/sitemap-comic.xml')])).flat();
+    });
+  },
 
   async fetchSeries(baseUrl, slug, http) {
     // Asked for JSON, this address returns a fragment without the id and title.

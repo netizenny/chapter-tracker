@@ -47,11 +47,11 @@ If you read manhwa or web novels across multiple sites, keeping track of which s
 | **Asura Scans** (`asurascans.com`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Tracks free releases automatically |
 | **chikari.moe** (`chikari.moe`) | ![Off](https://img.shields.io/badge/Off-6b7280?style=flat-square) | Adapter works, but the site blocks our cloud host (403) |
 | **MangaDex** (`mangadex.org`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Official JSON API with duplicate release deduplication |
-| **WEBTOON** (`webtoons.com`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Originals and CANVAS, English. Add by link: its robots.txt disallows search |
-| **Tapas** (`tapas.io`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Comics and novels. Add by link: its robots.txt disallows search. Counts locked episodes |
-| **Manta** (`manta.net`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Comics and novels. Add by link: no public search. Counts locked episodes |
+| **WEBTOON** (`webtoons.com`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Originals and CANVAS, English. Title search uses its sitemap |
+| **Tapas** (`tapas.io`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Comics and novels. Title search uses its sitemap. Counts locked episodes |
+| **Manta** (`manta.net`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Comics and novels. Title search uses its sitemap. Counts locked episodes |
 | **Royal Road** (`royalroad.com`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Novels. Add by link. RSS feed, so only the newest 10 chapters are known at first |
-| **Vortex Scans** (`vortexscans.org`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Comics and novels. Add by link: its API refuses automated requests. Counts locked chapters |
+| **Vortex Scans** (`vortexscans.org`) | ![Live](https://img.shields.io/badge/Live-3ECF8E?style=flat-square) | Comics and novels. Title search uses its sitemap. Counts locked chapters |
 | **Reaper Scans** (`reaperscans.com`) | ![Planned](https://img.shields.io/badge/Planned-6b7280?style=flat-square) | Awaiting a working domain & adapter |
 
 ---

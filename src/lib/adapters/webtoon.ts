@@ -1,13 +1,24 @@
 import { metaContent } from './html';
 import type { Adapter } from './index';
+import { searchSitemap } from './sitemap';
 
-// WEBTOON's mobile site lists every episode as JSON. No search: robots.txt disallows it.
+// WEBTOON's mobile site lists every episode as JSON. Search uses the sitemap: robots.txt disallows the site's own.
 // Slugs are the title number, with "canvas-" in front for CANVAS (creator-published) series.
 type ApiEpisode = { episodeNo: number; episodeTitle: string; viewerLink: string; exposureDateMillis: number };
 const API_BASE = 'https://m.webtoons.com';
 
 export const webtoon: Adapter = {
   siteId: 'webtoon',
+
+  search(baseUrl, query, http) {
+    return searchSitemap('webtoon', query, http, async () => {
+      const index = await http(new URL('/sitemap.xml', baseUrl).toString(), 'application/xml');
+      const parts = [...index.matchAll(/<loc>[^<]*(\/en\/sitemap_\d+\.xml)<\/loc>/g)];
+      const xml = await Promise.all(parts.map(([, path]) => http(new URL(path, baseUrl).toString(), 'application/xml')));
+      return xml.flatMap((x) => [...x.matchAll(/\/en\/([^/<]+)\/([^/<]+)\/list\?title_no=(\d+)</g)])
+        .map(([, genre, name, id]) => ({ slug: genre === 'canvas' || genre === 'challenge' ? `canvas-${id}` : id, name }));
+    });
+  },
 
   async fetchSeries(baseUrl, slug, http) {
     const canvas = slug.startsWith('canvas-');

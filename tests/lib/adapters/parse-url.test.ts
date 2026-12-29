@@ -42,6 +42,9 @@ test('parses Vortex Scans series and chapter links', () => {
   expect(parseSeriesUrl('https://vortexscans.org/series/i-am-the-fated-villain')).toEqual(vortex);
   expect(parseSeriesUrl('https://vortexscans.com/series/i-am-the-fated-villain/chapter-379')).toEqual(vortex);
   expect(parseSeriesUrl('https://vortexscans.org/series')).toBeNull();
+  expect(parseSeriesUrl("https://vortexscans.org/series/god's-gambit")?.slug).toBe("god's-gambit");
+  expect(parseSeriesUrl('https://vortexscans.org/series/blood-rain%3A-zero')?.slug).toBe('blood-rain:-zero');
+  for (const bad of ['a%2Fb', 'a%', '%22x', '%2e%2e%2fapi']) expect(parseSeriesUrl(`https://vortexscans.org/series/${bad}`)).toBeNull();
 });
 
 test('returns null for plain text or unknown sites', () => {

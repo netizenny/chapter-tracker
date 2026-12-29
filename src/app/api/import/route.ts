@@ -1,5 +1,6 @@
 import { adapters } from '@/lib/adapters';
 import { webHttp as http } from '@/lib/adapters/http';
+import { SERIES_SLUG } from '@/lib/adapters/parse-url';
 import { getUser, unauthorized } from '@/lib/auth';
 import { followSeries } from '@/lib/follow';
 import { supabaseFollowDb } from '@/lib/follow-db';
@@ -33,7 +34,7 @@ export async function POST(req: Request) {
     const siteId = typeof x.site_id === 'string' ? x.site_id : '';
     const slug = typeof x.slug === 'string' ? x.slug : '';
     const type = x.type === 'novel' ? 'novel' : x.type === 'manhwa' ? 'manhwa' : null;
-    if (!siteId || !/^[\w-]{1,200}$/.test(slug) || !type) { skipped++; continue; }
+    if (!siteId || !SERIES_SLUG.test(slug) || !type) { skipped++; continue; }
 
     // Older backups have no position; those series start caught up. -1 means "nothing read", like null.
     const pos = x.last_read_position;

@@ -3,6 +3,18 @@ export type ParsedSeriesUrl = { siteId: string; slug: string; type: 'manhwa' | '
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID = /^\d{1,12}$/;
 const SLUG = /^[\w-]{1,200}$/;
+/** Every slug the app accepts. Vortex Scans uses punctuation; the first character keeps out "." and "..". */
+export const SERIES_SLUG = /^[\w-][\w.,:'!()~-]{0,199}$/;
+
+/** Decodes a slug from a link, or returns null when the app does not accept it. */
+export function decodeSlug(raw: string): string | null {
+  try {
+    const slug = decodeURIComponent(raw);
+    return SERIES_SLUG.test(slug) ? slug : null;
+  } catch {
+    return null;
+  }
+}
 
 function matchHost(host: string, domain: string): boolean {
   return host === domain || host.endsWith(`.${domain}`);
@@ -46,10 +58,8 @@ export function parseSeriesUrl(raw: string): ParsedSeriesUrl | null {
   }
 
   if (matchHost(host, 'vortexscans.org') || matchHost(host, 'vortexscans.com')) {
-    if (parts[0] === 'series' && parts[1] && SLUG.test(parts[1])) {
-      return { siteId: 'vortex', slug: parts[1], type: 'manhwa' };
-    }
-    return null;
+    const slug = parts[0] === 'series' && parts[1] ? decodeSlug(parts[1]) : null;
+    return slug ? { siteId: 'vortex', slug, type: 'manhwa' } : null;
   }
 
   if (matchHost(host, 'webtoons.com')) {

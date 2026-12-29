@@ -1,5 +1,6 @@
 import { adapters } from '@/lib/adapters';
 import { webHttp as http } from '@/lib/adapters/http';
+import { SERIES_SLUG } from '@/lib/adapters/parse-url';
 import { getUser, unauthorized } from '@/lib/auth';
 import { followSeries, type FollowInput } from '@/lib/follow';
 import { supabaseFollowDb } from '@/lib/follow-db';
@@ -13,7 +14,7 @@ const dailyFollowLimiter = createRateLimiter({ limit: 200, windowMs: 24 * 3600_0
 function parseInput(b: unknown): FollowInput | null {
   if (!b || typeof b !== 'object') return null;
   const x = b as Record<string, unknown>;
-  if (typeof x.siteId !== 'string' || typeof x.slug !== 'string' || !/^[\w-]{1,200}$/.test(x.slug)) return null;
+  if (typeof x.siteId !== 'string' || typeof x.slug !== 'string' || !SERIES_SLUG.test(x.slug)) return null;
   if (x.type !== 'manhwa' && x.type !== 'novel') return null;
   if (x.startAt !== undefined && x.startAt !== 'latest' && x.startAt !== 'beginning') return null;
   return { siteId: x.siteId, slug: x.slug, type: x.type, startAt: x.startAt as FollowInput['startAt'] };

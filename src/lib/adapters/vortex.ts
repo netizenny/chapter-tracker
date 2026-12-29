@@ -1,7 +1,10 @@
+import { decodeEntities } from './html';
 import type { Adapter } from './index';
+import { decodeSlug } from './parse-url';
+import { searchSitemap } from './sitemap';
 
 // Vortex Scans' API refuses automated requests and robots.txt disallows /api, so this reads the series page.
-// The page embeds its data as JavaScript, newest chapter first. No search. Locked chapters are listed too.
+// The page embeds its data as JavaScript, newest chapter first. Search uses the sitemap. Locked chapters are listed too.
 const STR = String.raw`"(?:[^"\\]|\\.)*"`;
 const POST = new RegExp(String.raw`post:\$R\[\d+\]=\{id:\d+,slug:"[^"]*",postTitle:(${STR})`);
 const CHAPTER = new RegExp(String.raw`\{id:(\d+),slug:"([\w.-]+)",number:([\d.]+),title:(${STR}|null),[^{}]*?createdAt:"([^"]+)"`, 'g');
@@ -12,6 +15,23 @@ const str = (literal: string): string =>
 
 export const vortex: Adapter = {
   siteId: 'vortex',
+
+  search(baseUrl, query, http) {
+    return searchSitemap('vortex', query, http, async () => {
+      const xml = await http(new URL('/series-sitemap.xml', baseUrl).toString(), 'application/xml');
+      return xml.split('<url>').flatMap((entry) => {
+        const slug = decodeSlug(decodeEntities(entry.match(/<loc>[^<]*\/series\/([^/<]+)<\/loc>/)?.[1] ?? ''));
+        if (!slug) return [];
+        const cover = entry.match(/<image:loc>([^<]*)</)?.[1];
+        return [{
+          slug,
+          name: slug.replace(/-(?=[a-z]*\d)(?=\d*[a-z])[a-z\d]{8}$/, ''), // older slugs end in a random code
+          coverUrl: cover ? encodeURI(decodeEntities(cover)) : null,
+          type: slug.endsWith('-novel') ? ('novel' as const) : ('manhwa' as const),
+        }];
+      });
+    });
+  },
 
   async fetchSeries(baseUrl, slug, http) {
     const html = await http(new URL(`/series/${encodeURIComponent(slug)}`, baseUrl).toString(), 'text/html');
@@ -37,7 +57,7 @@ export const vortex: Adapter = {
       chapters: chapters.map((c) => ({
         sourceChapterId: c.id,
         label: `Chapter ${c.number}${c.title ? `: ${c.title}` : ''}`,
-        path: `/series/${slug}/${c.chapterSlug}`,
+        path: `/series/${encodeURIComponent(slug)}/${c.chapterSlug}`,
         publishedAt: c.createdAt,
       })),
     };

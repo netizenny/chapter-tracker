@@ -82,7 +82,7 @@ export function SearchView({
       <div className="title-row">
         <div>
           <h1>Add series</h1>
-          <p>Search Asura Scans and MangaDex by title. For WEBTOON, Tapas, Manta, Royal Road and Vortex Scans, paste the series link.</p>
+          <p>Search by title, or paste a series link. Royal Road works by link only.</p>
         </div>
       </div>
       <form onSubmit={(e) => e.preventDefault()} className="searchbar" role="search">
