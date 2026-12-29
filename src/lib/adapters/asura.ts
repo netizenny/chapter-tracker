@@ -11,6 +11,8 @@ export const asura: Adapter = {
 
   async search(baseUrl, query, http) {
     const body = JSON.parse(await http(new URL(`/api/search?q=${encodeURIComponent(query)}`, baseUrl).toString()));
+    // No matches comes back as `data: null`; a missing `data` still fails, because that means the format changed.
+    if (body.data === null) return [];
     return (body.data as ApiSeries[]).map((s) => ({ slug: s.slug, title: s.title, coverUrl: s.cover ?? null, type: kind(s.type) }));
   },
 

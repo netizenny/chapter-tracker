@@ -51,3 +51,7 @@ test('fetchSeries also reads a series wrapped in data', async () => {
   expect(await asura.fetchSeries(BASE, 'bad-born-blood', http)).toEqual(await asura.fetchSeries(BASE, 'bad-born-blood', stub()));
   await expect(asura.fetchSeries(BASE, 'x', async () => '{}')).rejects.toThrow('not understood');
 });
+
+test('a search without matches is empty, not an error', async () => {
+  expect(await asura.search!('https://asurascans.com', 'zzz', async () => '{"data":null,"meta":{"per_page":20}}')).toEqual([]);
+});
