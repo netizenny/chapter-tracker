@@ -4,7 +4,7 @@
 
 **All your manhwa and novel updates, in one clean reading list.**
 
-Track new chapters across sites, see exactly how many you haven't read, pick up where you left off in one click, and get a daily or weekly digest when new chapters drop.
+Track new chapters across sites, see exactly how many you haven't read, pick up where you left off in one click, and get an email when new chapters drop: as soon as they are out, daily or weekly.
 
 [![Live App](https://img.shields.io/badge/Live_App-Open_Chapter_Tracker-black?style=for-the-badge)](https://chapter-tracker.onrender.com)
 [![Next.js](https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
@@ -33,7 +33,7 @@ If you read manhwa or web novels across multiple sites, keeping track of which s
 | **Reading Status, Mute & Notes** | Mark titles as **Reading**, **On hold**, **Completed**, or **Dropped**, mute individual series from digests, and save personal notes on where you left off. |
 | **Cross-Site Search & Paste URL** | Search supported sites at once, see what you're already following, or paste a direct series link to follow it in one click. |
 | **Chapter List Tools** | On any series page: trigger a manual **Check now**, filter chapters by name, toggle **Unread only**, switch **Newest / Oldest**, and **Jump to last read**. |
-| **Daily / Weekly Digest & Webhooks** | Choose a daily or weekly email digest at your preferred local time, and optionally send updates straight to a Discord webhook. |
+| **Instant, Daily or Weekly Emails & Webhooks** | Get an email soon after a chapter is out, or a daily or weekly digest at your preferred local time, and optionally send updates straight to a Discord or Slack webhook. |
 | **Library Backup (Export / Import)** | Export your followed series, statuses, mutes, and notes as JSON anytime — or restore them from a backup file. |
 | **Built-In Site Status** | Clear badges let you know if a source is checking normally, temporarily down, using PC fallback, or had a chapter removed. |
 | **Clean & Mobile-Ready (PWA)** | Dark, distraction-free interface with install support on phone and desktop. |
@@ -60,7 +60,7 @@ If you read manhwa or web novels across multiple sites, keeping track of which s
 
 1. **Create an account** — Sign up with email and password and confirm with a 6-digit code.
 2. **Search or paste a link** — Find any manhwa or novel across supported sites (or paste a series URL directly).
-3. **Read & stay caught up** — Open your next unread chapter straight from the dashboard, organize paused titles, or let daily/weekly digests and Discord webhooks notify you.
+3. **Read & stay caught up** — Open your next unread chapter straight from the dashboard, organize paused titles, or let instant emails, daily/weekly digests and webhooks notify you.
 
 > **Heads up:** The live demo runs on Render's free tier, so the very first visit after an idle period can take ~50 seconds to wake up. (Self-hosters looking for instant wake-ups can also deploy the Next.js app to Vercel Hobby while keeping Supabase + GitHub Actions.)
 
@@ -84,7 +84,7 @@ npm run dev
 - **Web App (`src/app/`, `src/components/`)**: Next.js App Router with Supabase Auth, Row Level Security (RLS), and `security_invoker` views (`dashboard`, `series_to_check`).
 - **Site Adapters (`src/lib/adapters/`)**: Modular adapters (one file per site) registered in `index.ts`, plus URL auto-detection in `parse-url.ts`. Polite per-host rate limiting and Cloudflare challenge detection live in `http.ts`.
 - **Cloud Checker (`checker/run.ts --mode=cloud`)**: Scheduled every 2 hours via GitHub Actions (`.github/workflows/check.yml`); GitHub often starts scheduled runs hours late. Checks the least recently checked series first and removes series nobody has followed for a day. Supports optional `ADMIN_ALERT_EMAIL` failure alerts via Gmail SMTP or Resend when a site fails repeatedly with zero successes.
-- **Digest & Webhooks (`checker/digest.ts`)**: Runs after every chapter check, and hourly, via GitHub Actions (`.github/workflows/digest.yml`); a digest missed because of a late run goes out on the next one. Run the workflow by hand with `send_test` to email `ADMIN_ALERT_EMAIL` a test. Sends daily or weekly emails via Gmail SMTP or Resend and optional Discord/Slack webhook notifications.
+- **Digest & Webhooks (`checker/digest.ts`)**: Runs after every chapter check, and hourly, via GitHub Actions (`.github/workflows/digest.yml`); a digest missed because of a late run goes out on the next one. Run the workflow by hand with `send_test` to email `ADMIN_ALERT_EMAIL` a test. Sends instant, daily or weekly emails via Gmail SMTP or Resend and optional Discord/Slack webhook notifications.
 - **PC Fallback (`checker/pc-task.ps1`)**: Optional Windows Scheduled Task that fetches cloud-blocked series from your PC using only `PC_CHECKER_TOKEN` (no database service key).
 
 ### Deploying Your Own Instance
@@ -108,7 +108,7 @@ npm run dev
    - **Resend (optional alternative):** `RESEND_API_KEY` and `RESEND_FROM` (requires a verified domain to email other accounts).
    - For public multi-user deployments, prefer a dedicated sending account or verified Resend domain over a personal Gmail account to avoid exposing your personal address and hitting Gmail's ~500/day sending limit.
 6. **Email auth (Supabase SMTP)** — For sending signup confirmation codes to other users, configure custom SMTP in Supabase using either Gmail (`smtp.gmail.com`, port `465`, user = your Gmail, password = your App Password) or Resend (`smtp.resend.com`, port `465`, user `resend`, password = your Resend API key).
-7. **On-time emails (optional)** — GitHub starts scheduled runs hours late. A Supabase timer can start the check at each reader's digest hour instead:
+7. **On-time emails (optional)** — GitHub starts scheduled runs hours late. A Supabase timer can start the check at each reader's digest hour instead, and every 15 minutes while anybody uses instant emails (without the timer, those wait for GitHub's schedule):
    - Create a GitHub fine-grained token for this repository only, with the **Actions: Read and write** permission.
    - Save it in Supabase Vault with the name `github_actions_token`.
    - Set your repository in the URL in `supabase/timer.sql`, then run that file in the SQL Editor.

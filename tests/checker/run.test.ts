@@ -23,6 +23,8 @@ test('pc selects only blocked series', async () => {
 test('cloud retries blocked series on the first run of each day', async () => {
   const db = fakeDb([seriesRow(), seriesRow({ blocked_in_cloud: true })]);
   expect(await selectSeriesToCheck(db, 'cloud', FIRST_RUN_OF_DAY)).toHaveLength(2);
+  const justTried = seriesRow({ blocked_in_cloud: true, last_checked_at: new Date(FIRST_RUN_OF_DAY.getTime() - 15 * 60_000).toISOString() });
+  expect(await selectSeriesToCheck(fakeDb([justTried]), 'cloud', FIRST_RUN_OF_DAY)).toHaveLength(0);
 });
 
 test('chapter ids changing wholesale is an error, not a removal of everything', async () => {

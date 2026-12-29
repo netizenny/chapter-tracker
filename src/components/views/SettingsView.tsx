@@ -26,7 +26,7 @@ export function SettingsView({
       <div className="setting">
         <div>
           <h2>Notifications</h2>
-          <p>One digest listing every active series with new chapters. Muted or paused series are skipped automatically.</p>
+          <p>One email listing every active series with new chapters. “As soon as it’s out” usually arrives within 30 minutes. Muted or paused series are skipped automatically.</p>
         </div>
         <SettingsForm s={s} email={email} zones={zones} action={action} />
       </div>

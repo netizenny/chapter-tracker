@@ -107,3 +107,9 @@ test('webhookBody uses the field each service reads', () => {
   expect(JSON.parse(webhookBody('https://discord.com/api/webhooks/1/a', '**A & B**'))).toEqual({ content: '**A & B**' });
   expect(JSON.parse(webhookBody('https://hooks.slack.com/services/T/B/x', '**A & <B>**'))).toEqual({ text: '*A &amp; &lt;B&gt;*' });
 });
+
+test('instant is due on every run, unless emails are off', () => {
+  const u = { digest_frequency: 'instant' as const, last_digest_at: '2026-04-05T09:29:00Z' };
+  expect(isDigestDue(s(u), new Date('2026-04-05T09:30:00Z'))).toBe(true);
+  expect(isDigestDue(s({ ...u, email_enabled: false }), new Date('2026-04-05T09:30:00Z'))).toBe(false);
+});

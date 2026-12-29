@@ -48,7 +48,7 @@ export type UserSettings = {
   email_enabled: boolean;
   digest_hour: number;
   timezone: string;
-  digest_frequency?: 'daily' | 'weekly';
+  digest_frequency?: 'instant' | 'daily' | 'weekly';
   digest_day?: number;
   webhook_url?: string | null;
   last_digest_at: string | null;

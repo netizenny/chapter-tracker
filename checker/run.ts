@@ -64,7 +64,9 @@ async function main() {
     const alertTo = process.env.ADMIN_ALERT_EMAIL;
     const mailer = createMailer();
     const brokenSites = [...bySite].filter(([, st]) => st.errors >= 2 && st.checked === 0);
-    if (alertTo && mailer && brokenSites.length > 0) {
+    // The Supabase timer (workflow_dispatch) can run every 15 minutes; alert only from GitHub's own schedule.
+    const timerRun = process.env.GITHUB_EVENT_NAME === 'workflow_dispatch';
+    if (!timerRun && alertTo && mailer && brokenSites.length > 0) {
       const summary = brokenSites.map(([siteId, st]) => `- ${siteId}: ${st.errors} errors, 0 succeeded`).join('\n');
       try {
         await mailer.send({

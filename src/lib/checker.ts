@@ -21,7 +21,9 @@ const BLOCK_LIMIT = 3;
 
 // Cloud retries blocked series early each UTC day so a site that drops Cloudflare comes back.
 // Six hours wide because GitHub often delays scheduled runs past a two-hour slot.
-const isDailyRetry = (now: Date) => now.getUTCHours() < 6;
+// At most hourly, because the Supabase timer can start a check every 15 minutes.
+const isDailyRetry = (s: SeriesRow, now: Date) =>
+  now.getUTCHours() < 6 && now.getTime() - Date.parse(s.last_checked_at ?? '1970-01-01') >= 3600_000;
 
 // Blocked series go last so their retries cannot trip BLOCK_LIMIT before healthy ones are checked.
 // Then least recently checked first, so a run that hits its deadline never starves the same series.
@@ -30,7 +32,7 @@ const byPriority = (a: SeriesRow, b: SeriesRow) =>
 
 export async function selectSeriesToCheck(db: CheckerDb, mode: Exclude<Mode, 'web'>, now = new Date()): Promise<SeriesRow[]> {
   return (await db.allSeries()).filter(
-    (s) => s.site_enabled && s.follower_count > 0 && (mode === 'pc' ? s.blocked_in_cloud : !s.blocked_in_cloud || isDailyRetry(now)),
+    (s) => s.site_enabled && s.follower_count > 0 && (mode === 'pc' ? s.blocked_in_cloud : !s.blocked_in_cloud || isDailyRetry(s, now)),
   ).sort(byPriority);
 }
 

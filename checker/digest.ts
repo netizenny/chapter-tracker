@@ -56,6 +56,7 @@ async function main() {
         for (let fromIdx = 0; ; fromIdx += PAGE) {
           const { data, error: cErr } = await sb.from('chapters').select('*')
             .in('series_id', ids).eq('is_backfill', false).eq('removed', false).gt('discovered_at', since)
+            .lte('discovered_at', now.toISOString()) // a check may be adding chapters right now; the next run sends those
             .order('discovered_at').order('id').range(fromIdx, fromIdx + PAGE - 1);
           if (cErr) throw new Error(cErr.message);
           const page = (data ?? []) as Chapter[];

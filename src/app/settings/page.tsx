@@ -14,7 +14,8 @@ async function save(form: FormData): Promise<SaveResult> {
   const hour = Number(form.get('digest_hour'));
   const timezone = String(form.get('timezone') ?? '');
   const enabled = form.get('email_enabled') === 'on';
-  const freq = form.get('digest_frequency') === 'weekly' ? 'weekly' : 'daily';
+  const rawFreq = form.get('digest_frequency');
+  const freq = rawFreq === 'weekly' || rawFreq === 'instant' ? rawFreq : 'daily';
   const day = form.get('digest_day') !== null ? Number(form.get('digest_day')) : 0;
   const rawWebhook = String(form.get('webhook_url') ?? '').trim();
 

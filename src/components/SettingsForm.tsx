@@ -9,7 +9,7 @@ export type SettingsFormValues = {
   email_enabled: boolean;
   digest_hour: number;
   timezone: string;
-  digest_frequency: 'daily' | 'weekly';
+  digest_frequency: 'instant' | 'daily' | 'weekly';
   digest_day: number;
   webhook_url: string;
 };
@@ -29,7 +29,7 @@ export function SettingsForm({
   zones: string[];
   action: (f: FormData) => Promise<SaveResult>;
 }) {
-  const [freq, setFreq] = useState<'daily' | 'weekly'>(s.digest_frequency);
+  const [freq, setFreq] = useState(s.digest_frequency);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ text: string; error?: boolean } | null>(null);
 
@@ -51,12 +51,13 @@ export function SettingsForm({
     <form onSubmit={onSubmit} className="panel pad form">
       <label className="switch-row">
         <span>
-          Send me the digest email
+          Email me about new chapters
           <small>Goes to {email}.</small>
         </span>
         <input type="checkbox" className="switch" name="email_enabled" defaultChecked={s.email_enabled} />
       </label>
-      <div className="fields">
+      {/* Hidden, not removed: saving still needs both values. */}
+      <div className="fields" style={freq === 'instant' ? { display: 'none' } : undefined}>
         <label>
           Send at
           <select name="digest_hour" defaultValue={s.digest_hour}>
@@ -71,7 +72,8 @@ export function SettingsForm({
       <div className="fields">
         <label>
           Frequency
-          <select name="digest_frequency" value={freq} onChange={(e) => setFreq(e.target.value as 'daily' | 'weekly')}>
+          <select name="digest_frequency" value={freq} onChange={(e) => setFreq(e.target.value as SettingsFormValues['digest_frequency'])}>
+            <option value="instant">As soon as it’s out</option>
             <option value="daily">Daily</option>
             <option value="weekly">Weekly</option>
           </select>

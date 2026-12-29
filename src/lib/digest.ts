@@ -17,9 +17,10 @@ function localParts(d: Date, timeZone: string) {
 }
 
 /** True when the user's most recent scheduled local slot (daily, or weekly on the chosen weekday) has passed
- * and no digest was sent since. A late job run still sends, even after midnight: GitHub can delay runs by hours. */
+ * and no digest was sent since. Instant users are due on every run. A late job run still sends, even after midnight: GitHub can delay runs by hours. */
 export function isDigestDue(s: DueFields, now: Date): boolean {
   if (!s.email_enabled) return false;
+  if (s.digest_frequency === 'instant') return true;
   const here = localParts(now, s.timezone);
   const weekly = s.digest_frequency === 'weekly';
   let daysBack = weekly ? (here.weekday - (s.digest_day ?? 0) + 7) % 7 : 0;

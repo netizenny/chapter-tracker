@@ -183,7 +183,7 @@ test('turning digests back on starts from now; other saves keep the last digest 
   expect(Date.now() - (await last()).getTime()).toBeLessThan(60_000);
 });
 
-test('timer.sql starts a check only in a digest hour', async () => {
+test('timer.sql starts a check only in a digest hour or for instant emails', async () => {
   // Stand-ins for the Supabase extensions: schedule() keeps the command, http_post() records the call.
   await db.exec(`
     create schema cron; create schema net; create schema vault;
@@ -212,5 +212,7 @@ test('timer.sql starts a check only in a digest hour', async () => {
   expect(await calls(`false, 'Asia/Kolkata', ${hour('k')}, 'daily', 0`)).toHaveLength(0);
   expect(await calls(`true, 'Asia/Kolkata', ${hour('k')}, 'weekly', ${dow()}`)).toHaveLength(1);
   expect(await calls(`true, 'Asia/Kolkata', ${hour('k')}, 'weekly', ${dow(1)}`)).toHaveLength(0);
+  expect(await calls(`true, 'Asia/Kolkata', ${hour('k', 1)}, 'instant', 0`)).toHaveLength(1);
+  expect(await calls(`false, 'Asia/Kolkata', ${hour('k')}, 'instant', 0`)).toHaveLength(0);
   expect(await calls(`true, 'Not/AZone', ${hour('u')}, 'daily', 0`)).toHaveLength(1);
 });
