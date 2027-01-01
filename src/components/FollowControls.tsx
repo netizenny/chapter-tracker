@@ -1,7 +1,8 @@
 'use client';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { startTransition, useOptimistic, useState, useTransition } from 'react';
 import { apiError } from '@/lib/api-error';
+import { lastReadChapter } from '@/lib/progress';
 import { moveTo } from './actions';
 import { undoStore } from './undo-store';
 
@@ -10,6 +11,33 @@ export function SetPosition({ seriesId, position, label = '', children, ...rest 
 }) {
   const router = useRouter();
   return <button {...rest} onClick={() => moveTo(seriesId, 'set', position, label, () => router.refresh())}>{children}</button>;
+}
+
+export function PositionSelect({ seriesId, chapters, last }: {
+  seriesId: string; chapters: { label: string; position: number }[]; last: number | null;
+}) {
+  const router = useRouter();
+  // Shows the pick while it saves, then follows the server again, so a failed save or an Undo puts it right.
+  const [shown, setShown] = useOptimistic(last);
+  const [saving, startSaving] = useTransition(); // one save at a time: overlapping ones would conflict
+  return (
+    <select
+      aria-label="Last read chapter"
+      disabled={saving}
+      value={lastReadChapter(chapters, shown)?.position ?? ''}
+      onChange={(e) => {
+        const position = e.target.value === '' ? null : Number(e.target.value);
+        const label = chapters.find((c) => c.position === position)?.label ?? '';
+        startSaving(async () => {
+          setShown(position);
+          await moveTo(seriesId, 'set', position, label, () => startTransition(() => router.refresh()));
+        });
+      }}
+    >
+      <option value="">Not started</option>
+      {chapters.map((c) => <option key={c.position} value={c.position}>{c.label}</option>)}
+    </select>
+  );
 }
 
 export function Unfollow({ seriesId }: { seriesId: string }) {

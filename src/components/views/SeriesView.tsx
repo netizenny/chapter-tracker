@@ -1,6 +1,6 @@
 import { ChapterLink } from '@/components/ChapterLink';
 import { CoverImage } from '@/components/CoverImage';
-import { SetPosition, Unfollow } from '@/components/FollowControls';
+import { PositionSelect, SetPosition, Unfollow } from '@/components/FollowControls';
 import { ago, shortLabel, siteName, StatusPills } from '@/components/SeriesCard';
 import { SeriesChapters, type ChapterRow } from '@/components/SeriesChapters';
 import { CheckNowButton, SeriesMetaControls } from '@/components/SeriesMetaControls';
@@ -12,7 +12,6 @@ export type { ChapterRow };
 export function SeriesView({ follow, chapters, now = new Date() }: { follow: DashboardRow; chapters: ChapterRow[]; now?: Date }) {
   const id = follow.series_id;
   const last = follow.last_read_position ?? -1;
-  const lastRead = chapters.find((c) => c.position === follow.last_read_position);
   return (
     <>
       <div className="panel object">
@@ -48,7 +47,7 @@ export function SeriesView({ follow, chapters, now = new Date() }: { follow: Das
         />
         <aside className="panel facts" aria-label="Reading">
           <dl>
-            <div><dt>Last read</dt><dd>{lastRead?.label ?? '—'}</dd></div>
+            <div><dt>Last read</dt><dd>{chapters.length > 0 ? <PositionSelect seriesId={id} chapters={chapters} last={follow.last_read_position} /> : '—'}</dd></div>
             <div><dt>Newest</dt><dd>{chapters[0]?.label ?? '—'}</dd></div>
             <div><dt>Newest came out</dt><dd>{ago(chapters[0]?.published_at ?? null, now) ?? '—'}</dd></div>
             <div><dt>Last checked</dt><dd>{ago(follow.last_success_at, now) ?? 'Never'}</dd></div>

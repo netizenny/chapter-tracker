@@ -30,6 +30,7 @@ If you read manhwa or web novels across multiple sites, keeping track of which s
 | **Unified Library & Filters** | See every series in one list, with unread updates up top, caught-up titles below, and paused/finished titles tucked into their own shelf. Filter by type, site, or title, and sort by latest update, most unread, or A–Z. |
 | **Accurate Unread Counts** | Counts real chapter entries — so `12.5`, side stories, and season resets are always tracked reliably. |
 | **One-Click Reading + Undo** | Click any chapter to jump straight to the source site and mark it (and everything before it) as read. Misclicked? Hit **Undo** from the toast. |
+| **Start Anywhere** | Already partway through? Choose **Pick a chapter** when you follow, or set **Last read** on the series page at any time. |
 | **Reading Status, Mute & Notes** | Mark titles as **Reading**, **On hold**, **Completed**, or **Dropped**, mute individual series from digests, and save personal notes on where you left off. |
 | **Cross-Site Search & Paste URL** | Search supported sites at once, see what you're already following, or paste a direct series link to follow it in one click. |
 | **Chapter List Tools** | On any series page: trigger a manual **Check now**, filter chapters by name, toggle **Unread only**, switch **Newest / Oldest**, and **Jump to last read**. |

@@ -16,6 +16,11 @@ export function nextUnread<T extends Pos>(chapters: T[], lastReadPosition: numbe
     .reduce<T | null>((min, c) => (min === null || c.position < min.position ? c : min), null);
 }
 
+// The newest listed chapter at or before the position: the saved one may have been removed since. -1 and null mean nothing read.
+export function lastReadChapter<T extends { position: number }>(newestFirst: T[], lastReadPosition: number | null): T | undefined {
+  return newestFirst.find((c) => c.position <= (lastReadPosition ?? -1));
+}
+
 // Clicking a chapter marks it and everything before it read, even if that moves the position back.
 // previous = -1 means "nothing read" (positions are 0-based), so null can mean "no undo available".
 export function markRead(follow: ReadState, clickedPosition: number) {

@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CoverImage } from '@/components/CoverImage';
 import { siteName } from '@/components/SeriesCard';
@@ -18,13 +19,14 @@ export function SearchView({
   initialSites?: SiteSearch[] | null;
   initialFollowed?: Record<string, string>;
 }) {
+  const router = useRouter();
   const [q, setQ] = useState(initialQuery);
   const [sites, setSites] = useState<SiteSearch[] | null>(initialSites);
   const [searched, setSearched] = useState(initialQuery); // what `sites` answers, while the box may already hold more
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<Record<string, string>>({});
   const [followed, setFollowed] = useState<Record<string, string>>(initialFollowed);
-  const [startAt, setStartAt] = useState<'latest' | 'beginning'>('latest');
+  const [startAt, setStartAt] = useState<'latest' | 'beginning' | 'pick'>('latest');
 
   const parsedUrl = useMemo(() => parseSeriesUrl(q), [q]);
   const unknownLink = !parsedUrl && /^https?:\/\//i.test(q.trim());
@@ -59,12 +61,13 @@ export function SearchView({
     const res = await fetch('/api/follows', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ siteId, slug, type, startAt }),
+      body: JSON.stringify({ siteId, slug, type, startAt: startAt === 'pick' ? 'beginning' : startAt }),
     }).catch(() => null);
     const body = await res?.json().catch(() => null);
     if (res?.ok && body?.seriesId) {
       setFollowed((f) => ({ ...f, [key]: body.seriesId }));
       setMsg((m) => ({ ...m, [key]: 'Added' }));
+      if (startAt === 'pick') router.push(`/series/${body.seriesId}`); // the chapter list exists only now; pick it there
       return;
     }
     const text = !res ? 'No connection. Not added.'
@@ -106,6 +109,7 @@ export function SearchView({
         <div className="segmented" role="radiogroup" aria-labelledby="start-at">
           <label><input type="radio" name="startAt" value="latest" checked={startAt === 'latest'} onChange={() => setStartAt('latest')} /><span>Caught up</span></label>
           <label><input type="radio" name="startAt" value="beginning" checked={startAt === 'beginning'} onChange={() => setStartAt('beginning')} /><span>From chapter 1</span></label>
+          <label><input type="radio" name="startAt" value="pick" checked={startAt === 'pick'} onChange={() => setStartAt('pick')} /><span>Pick a chapter</span></label>
         </div>
       </div>
 

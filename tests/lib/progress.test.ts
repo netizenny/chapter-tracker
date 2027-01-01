@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { markRead, nextUnread, undoRead, unreadCount } from '@/lib/progress';
+import { lastReadChapter, markRead, nextUnread, undoRead, unreadCount } from '@/lib/progress';
 
 const ch = (p: number, removed = false) => ({ position: p, removed });
 
@@ -29,4 +29,12 @@ test('undo after the first-ever click restores "nothing read"', () => {
   const clicked = markRead({ last_read_position: null, previous_read_position: null }, 5);
   const undone = undoRead(clicked);
   expect(unreadCount([ch(0), ch(1)], undone.last_read_position)).toBe(2);
+});
+test('last-read chapter: nothing read, first entry, exact, and removed', () => {
+  const list = [ch(3), ch(1), ch(0)]; // newest first; 2 was removed from the site
+  expect(lastReadChapter(list, null)).toBeUndefined();
+  expect(lastReadChapter(list, -1)).toBeUndefined();
+  expect(lastReadChapter(list, 0)).toEqual(ch(0));
+  expect(lastReadChapter(list, 3)).toEqual(ch(3));
+  expect(lastReadChapter(list, 2)).toEqual(ch(1));
 });
